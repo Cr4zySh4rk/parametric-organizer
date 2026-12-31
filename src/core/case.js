@@ -37,20 +37,23 @@ export function shellDims({ inX, inY, height, lidH = 20, roundR = 10 }) {
 /** Everything the case needs to know about its size, shared by buildCase and caseInfo. */
 function layout(p, content) {
   const gf = p.mode === 'gridfinity', c = p.case.play, h = content.h, lidH = p.case.lidH, long = content.l + 2 * c;
-  // how far the content stands above the base's rim, to lift it out by
-  const grip = Math.min(10, Math.max(8, h - 6));
-  const zs = Math.max(MIN_ZS, T + h - grip), rise = zs + grip - h - T;
   // round corners follow the content, never under 6, which the lid's wide bevel needs; a short side takes less, so that the latch and hinge still sit on flat wall
   const roundR = Math.max(6, Math.min(22.5, content.corner + c + T, (long + 2 * T - 31) / 2));
   const inR = Math.min(roundR - T, content.corner + c);
   // a content much sharper than the case's corner needs a little more depth all round, to leave 1.2 of wall there
   const extra = Math.max(0, roundR - T - inR - (roundR - 1.2 - inR) / S2);
+  // How far the content stands above the base's rim, to lift it out by: as high as the lid's bevel allows, so that the
+  // lid's flat underside, which stops just above it, leaves the lid no thicker than it must be. `slack` is how far inside
+  // the bevel has come at that height, measured from the reference's inner wall; a sharp content meets its round corners sooner.
+  const slack = Math.max(0.3 - c - extra, (0.2929 * (roundR - T - content.corner) - c - extra + 0.2) / 0.7071);
+  const grip = Math.max(8, Math.min(lidH - SLOPE - (S2 - 1) * T + RIB - slack, h - 8));
+  const zs = Math.max(MIN_ZS, T + h - grip), rise = zs + grip - h - T;
   // The lid's latch backing reaches 1.6 inside the wall and would catch the content's top corner as it swings,
   // so the case is that much deeper on the latch side and the base wall is thickened to suit.
   const far = content.w + c + extra - PIN_X;                // hinge axis to the content's far edge
   const thick = Math.max(0, 1.6 - c - extra + Math.sqrt(far * far + grip * grip - 4.3 * 4.3) - far + 0.2);
   const inX = content.w + 2 * (c + extra) + thick, inY = long + 2 * extra;
-  return { ...shellDims({ inX, inY, height: zs + lidH, lidH, roundR }), gf, c, grip, rise, thick, extra, inR };
+  return { ...shellDims({ inX, inY, height: zs + lidH, lidH, roundR }), gf, c, grip, rise, thick, extra, inR, flat: zs + grip + LID_GAP };
 }
 
 export function caseInfo(p, content) {
@@ -142,7 +145,8 @@ export function shell(k, d) {
   const block = k.stack([[rr(T + RIB), zs], [rr(T + RIB), height - SLOPE], [rr(T + RIB - SLOPE), height]]);
   const hollow = k.stack([[rr(RIB), zs - 1], [rr(RIB), inner], [rr(T + RIB - SLOPE - (S2 - 1) * T), height - T]]);
   const blocks = tabs(T + RIB - SLOPE - 0.8, 1.2, height, inner);
-  let lid = block.add(blocks).subtract(hollow);
+  // flat: the inside ends there in one plain face
+  let lid = block.add(blocks).subtract(d.flat ? hollow.trimByPlane([0, 0, -1], -d.flat) : hollow);
   const backX = rimX - GROOVE - 2, catchZ = zs + CATCH;
   for (const y of hingeYs) {
     lid = lid.add(box(PIN_X + 2.5, y - 17.5, zs, PIN_X + 5.5, y + 17.5, zs + 8))
@@ -278,10 +282,7 @@ export function buildCase(k, p, content, text) {
   }
   base = base.add(crushRibs(k, d, content, cav));
 
-  // ribs under the lid that stop the content lifting
   let lid = place(raw.lid);
-  const under = top - T, stop = content.h + LID_GAP;
-  lid = lid.add(k.union([-1, 1].map((s) => k.box(s * content.l / 4 - 0.6, outer[2] + 5, stop, s * content.l / 4 + 0.6, outer[3] - 5, under + 0.1))));
 
   const lidBodies = [];
   if (text && p.case.title.trim()) {

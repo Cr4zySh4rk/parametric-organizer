@@ -93,7 +93,10 @@ for (const [name, raw] of Object.entries(CASES)) {
     assert.ok(overlap(base, contentSolid(k, p, c, 0.15)) < 0.001, 'nothing but the ribs touches, and no deeper than 0.15');
     assert.equal(overlap(lid, content) < 0.001, true, 'the lid clears the content');
     const above = k.box(-c.l / 4 - 0.5, -2, c.h, -c.l / 4 + 0.5, 2, c.h + 0.3);
-    assert.ok(overlap(lid, above) > 0.1, 'a hold-down rib ends just above the content');
+    assert.ok(overlap(lid, above) > 0.1, 'the lid ends just above the content');
+    // and it does so in one flat face, all over the content
+    const face = k.up(k.rrect(c.l - 4, c.w - 4, Math.max(0, c.corner - 2)), 0.1, c.h + 0.16);
+    assert.ok(face.subtract(lid).volume() < 0.01, `the lid is flat inside: ${face.subtract(lid).volume()}`);
 
     // enclosed, and enough of it stands above the base's rim to lift it out
     const joint = parts[1].joint, rim = joint.origin[2], box = lid.boundingBox(), inside = content.boundingBox(), floor = base.boundingBox();
