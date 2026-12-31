@@ -42,8 +42,8 @@ export function bedOf(p, id = p.printer) {
 }
 
 export const LIMITS = {
-  l: [40, 290], w: [30, 290], h: [12, 120], corner: [0, 20], floor: [0.8, 3], bin: [8, 280],
-  cols: [1, 6], rows: [1, 6], units: [2, 14], textSize: [2, 12], depth: [0.4, 0.8], play: [0.1, 0.6], lidH: [18, 30], bed: [100, 600],
+  l: [40, 290], w: [30, 290], h: [21, 120], corner: [0, 20], floor: [0.8, 3], bin: [8, 280],
+  cols: [1, 6], rows: [1, 6], units: [3, 14], textSize: [2, 12], depth: [0.4, 0.8], play: [0.1, 0.6], lidH: [18, 30], bed: [100, 600],
 };
 
 export const DEFAULTS = {

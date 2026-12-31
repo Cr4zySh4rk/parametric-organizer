@@ -12,7 +12,7 @@ length = 100; // [40:1:290]
 // Organizer width, front to back, in mm (Organizer only)
 width = 70; // [30:1:290]
 // Organizer height in mm (Organizer only)
-height = 23; // [12:0.5:120]
+height = 23; // [21:0.5:120]
 // Radius of the organizer's corners, 0 is square (Organizer only)
 corner_radius = 8; // [0:0.5:20]
 // Thickness of the organizer's floor in mm (Organizer only)
@@ -32,7 +32,7 @@ gridfinity_columns = 3; // [1:1:6]
 // Gridfinity: depth in 42 mm squares
 gridfinity_rows = 2; // [1:1:6]
 // Gridfinity: height in 7 mm units, foot included
-gridfinity_units = 4; // [2:1:14]
+gridfinity_units = 4; // [3:1:14]
 // Gridfinity: empty = all 1x1. A letter map such as "A A B | A A C" sets the size itself. Or widths in squares: "2,1 | 1,1,1" ("2: 2,1" = 2 squares deep)
 gridfinity_bins = "";
 
@@ -102,10 +102,10 @@ function map_label(ch, i) = len(LABEL_PAIRS) > 0
 
 G_COLS = gf && GF_MAP ? min(6, map_width(GF_CELLS)) : round(clamp(gridfinity_columns, 1, 6));
 G_ROWS = gf && GF_MAP ? min(6, len(GF_CELLS)) : round(clamp(gridfinity_rows, 1, 6));
-G_UNITS = round(clamp(gridfinity_units, 2, 14));
+G_UNITS = round(clamp(gridfinity_units, 3, 14));
 C_L = gf ? G_COLS * PITCH : clamp(length, 40, 290);
 C_W = gf ? G_ROWS * PITCH : clamp(width, 30, 290);
-C_H = gf ? G_UNITS * UNIT : clamp(height, 12, 120);
+C_H = gf ? G_UNITS * UNIT : clamp(height, 21, 120);
 C_CORNER = gf ? 4 : clamp(corner_radius, 0, 20);
 WALL = lids ? 1.6 : 1.2;
 FLOOR = clamp(floor_thickness, 0.8, 3);
@@ -621,7 +621,7 @@ AXLE = 2.12; UP_HOLE = 2.15; HINGE_HALF = 17.4; HINGE_ROOM = 18; LATCH_HALF = 19
 LATCH_W = 28; PIVOT_OUT = 0.9; THROW = 4.3; PAST = 1;
 HOOK_W = 16; GROOVE = 4; CATCH = 6.5; HOOK_T = 3;
 FULL_ZS = 37; MIN_ZS = 15.8;  // base heights for the full-size latch and for the smallest one
-LOW_LID = 14; MIN_GRIP = 8; LOW_GRIP = 6;
+LOW_LID = 14; MIN_GRIP = 8;
 LID_GAP = 0.15; CRUSH = 0.12; CRUSH_R = 1; PIN_X = -T - RIB - 2;
 
 PLAY = clamp(case_snugness, 0.1, 0.6);
@@ -632,18 +632,17 @@ IN_R = min(ROUND_R - T, C_CORNER + PLAY);
 EXTRA = max(0, ROUND_R - T - IN_R - (ROUND_R - 1.2 - IN_R) / S2);
 // The organizer stands up into the lid as far as the lid's inner bevel allows, and the lid's flat underside stops just above it
 SLACK = max(0.3 - PLAY - EXTRA, (0.2929 * (ROUND_R - T - C_CORNER) - PLAY - EXTRA + 0.2) / 0.7071);
-// The case is as high as the organizer needs. A low one gets a lower lid and a smaller latch; only under MIN_ZS is it raised.
+// The case is as high as the organizer needs. A low one gets a lower lid and a smaller latch.
 OVER = SLOPE + (S2 - 1) * T - RIB + SLACK;
 MOST = max(MIN_GRIP, min(LIDH_MAX - OVER, C_H - 8));
 GRIP = T + C_H - MOST >= FULL_ZS ? MOST
   : T + C_H - MIN_GRIP >= MIN_ZS ? min(MOST, max(MIN_GRIP, T + C_H - FULL_ZS))
-  : max(LOW_GRIP, T + C_H - MIN_ZS);
-ZS = max(MIN_ZS, T + C_H - GRIP);
+  : T + C_H - MIN_ZS;
+ZS = T + C_H - GRIP;
 LIDH = min(LIDH_MAX, max(LOW_LID, GRIP + OVER));
 DROP = ZS >= FULL_ZS ? 13.5 : 5 + 8.5 * max(0, (ZS - 20.5) / (FULL_ZS - 20.5));  // rim to the lever's pivot
 LREACH = min(23, ZS - 0.5 - DROP);                // pivot to the lever's end, 0.5 above the table
 SQUEEZE = 0.4 * min(1, max(0.65, LREACH / 16));   // a short lever has less leverage
-RISE = ZS + GRIP - C_H - T;
 FAR = C_W + PLAY + EXTRA - PIN_X;
 THICKEN = max(0, 1.6 - PLAY - EXTRA + sqrt(FAR * FAR + GRIP * GRIP - 4.3 * 4.3) - FAR + 0.2);
 IN_X = C_W + 2 * (PLAY + EXTRA) + THICKEN;
@@ -829,38 +828,13 @@ module hook() difference() {
 }
 
 // Reference frame -> organizer frame: (x, y, z) -> (y - YC, XC - x, z - DOWN)
-XC = PLAY + EXTRA + C_W / 2; YC = IN_Y / 2; DOWN = T + RISE;
+XC = PLAY + EXTRA + C_W / 2; YC = IN_Y / 2; DOWN = T;
 module in_case_frame() translate([-YC, XC, -DOWN]) rotate([0, 0, -90]) children();
 CAV = [-C_L / 2 - PLAY, C_L / 2 + PLAY, -C_W / 2 - PLAY, C_W / 2 + PLAY];
 OUTER = [CAV[0] - EXTRA, CAV[1] + EXTRA, CAV[2] - EXTRA - THICKEN, CAV[3] + EXTRA];
 module outline(q, r) rrect(q[1] - q[0], q[3] - q[2], r, (q[0] + q[1]) / 2, (q[2] + q[3]) / 2);
 RIM_AT = ZS - DOWN;
 TOP_AT = CASE_H - DOWN;
-
-// Thin walls on a grid that hold the organizer over a floor RISE below it
-module support_wall(along, at, lo, hi) {
-  w = 0.6; flare = max(at - w - lo, hi - at - w, 0);
-  pts = [[at - w, -RISE - 0.1], [at + w, -RISE - 0.1], [at + w, -flare], [hi, -flare + (hi - at - w)], [hi, 0], [lo, 0], [lo, -flare + (at - w - lo)], [at - w, -flare]];
-  if (along) along_x(CAV[0], CAV[1]) polygon(pts); else along_y(CAV[2], CAV[3]) polygon(pts);
-}
-module supports() if (RISE <= 4) up(RISE, -RISE) outline(CAV, IN_R);
-  else intersection() {
-    up(RISE, -RISE) outline(CAV, IN_R);
-    union() for (q = [[false, C_L, CAV[0], CAV[1]], [true, C_W, CAV[2], CAV[3]]]) {
-      along = q[0]; size = q[1]; a = q[2]; b = q[3];
-      if (gf) {
-        // under each square's middle for the foot, under each grid line for the baseplate's ridge
-        n = round(size / PITCH); ridge = 2.85;
-        for (i = [0:n - 1]) support_wall(along, -size / 2 + (i + 0.5) * PITCH, -size / 2 + (i + 0.5) * PITCH - 0.6, -size / 2 + (i + 0.5) * PITCH + 0.6);
-        for (i = [1:1:n - 1]) support_wall(along, -size / 2 + i * PITCH, -size / 2 + i * PITCH - ridge, -size / 2 + i * PITCH + ridge);
-        support_wall(along, a + 0.6, a, -size / 2 + ridge);
-        support_wall(along, b - 0.6, size / 2 - ridge, b);
-      } else {
-        n = max(2, round(size / 20));
-        for (i = [1:n - 1]) support_wall(along, -size / 2 + i * size / n, -size / 2 + i * size / n - 0.6, -size / 2 + i * size / n + 0.6);
-      }
-    }
-  }
 
 // Positions for crush ribs along a wall of this length, clear of the corners
 function spread(length, corner) =
@@ -873,7 +847,7 @@ function crush_half(back) = let(cy = CRUSH_OUT - CRUSH_R - back, a0 = asin((-0.4
   [for (i = [0:16]) let(a = a0 + (180 - 2 * a0) * i / 16) [CRUSH_R * cos(a), cy + CRUSH_R * sin(a)]];
 // A half-round rib drawn on a wall at y = 0 facing +Y, with a lead-in at the top
 module crush_rib() {
-  bottom = gf ? PLATE_H : -RISE; top = ZS - T - RISE + 2.5;
+  bottom = gf ? PLATE_H : 0; top = ZS - T + 2.5;
   full = crush_half(0); gone = crush_half(CRUSH_OUT - 0.02);
   loft(concat(gf ? [[gone, bottom], [full, bottom + 1]] : [[full, bottom]], [[full, top - 2.5], [gone, top]]));
 }
@@ -889,13 +863,12 @@ module case_base() {
       in_case_frame() base_shell();
       // a case much squarer or rounder than the organizer is deeper, so the inside is lined back to the organizer
       if (ROUND_R - T - IN_R > 1e-6 || EXTRA > 0 || THICKEN > 0) difference() {
-        up(RIM_AT + RISE, -RISE) outline(OUTER, ROUND_R - T);
-        up(RIM_AT + RISE + 2, -RISE - 1) outline(CAV, IN_R);
+        up(RIM_AT, 0) outline(OUTER, ROUND_R - T);
+        up(RIM_AT + 2, -1) outline(CAV, IN_R);
       }
     }
-    if (EXTRA > 0) up(RIM_AT + RISE, -RISE) outline(CAV, IN_R);
+    if (EXTRA > 0) up(RIM_AT, 0) outline(CAV, IN_R);
   }
-  if (RISE > 0.05) supports();
   if (gf) difference() {
     up(PLATE_H) outline(CAV, IN_R);
     pockets(G_COLS, G_ROWS);
@@ -1044,7 +1017,6 @@ MESSAGES = concat(
   len(PLATES) > 24 ? ["There are more than 24 plates, so some parts are missing. Use bigger bins."] : []);
 // Normal for some sizes, so only in the log
 INFO = concat(
-  case_on && RISE > 0.05 ? [str("The organizer stands ", round(RISE * 10) / 10, " mm above the case floor, so that the latch fits below it.")] : [],
   case_on && N_LATCH == 1 ? ["The case is short, so it has one latch and one hinge."] : []);
 for (m = concat(MESSAGES, INFO)) echo(str("NOTE: ", m));
 if (case_on) echo(str("Cut from 1.75 mm filament: hinges ", N_LATCH, " x 33 mm, latch levers ", N_LATCH, " x 38 mm, latch hooks ", N_LATCH, " x 27 mm."));

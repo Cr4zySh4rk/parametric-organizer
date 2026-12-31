@@ -26,6 +26,8 @@ Type the front row first and split rows with `|`. The numbers are relative width
 
 For one big bin, draw a letter map. Squares with the same letter join up: `A A B C | A A D E`.
 
+The tray is at least 21 mm high, or 3 Gridfinity units, so that the case and its latch fit it without wasted space.
+
 ### Labels
 
 Type them in the same order as the bins: `M3,M4 | Nuts,Washers`. With a letter map, use `A = M3 x10, B = Nuts`. A `;` starts a new line. Labels can be engraved, embossed or flush, in one or two colors.
@@ -45,7 +47,7 @@ Type them in the same order as the bins: `M3,M4 | Nuts,Washers`. With a letter m
 
 ### What has been tested
 
-I have printed and refined the tray, the lid hinge and the snap. The case in this version has not been printed yet, so print it as a test first and tell me how it fits.
+I have printed and refined the tray, the lid hinge and the snap. The case's hinges and latch come from a bigger case that I printed for my RC car. The resized case in this generator has not been printed yet, so print a small one first and tell me how it fits.
 
 Gridfinity is by Zack Freedman.
 

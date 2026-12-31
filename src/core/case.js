@@ -10,7 +10,7 @@ const HINGE_HALF = 17.4, HINGE_ROOM = 18, LATCH_HALF = 19.4; // half lengths alo
 const LATCH_W = 28, LUG_W = 5, PIVOT_OUT = 0.9, THROW = 4.3, PAST = 1;
 const HOOK_W = 16, GROOVE = 4, CATCH = 6.5, HOOK_T = 3;
 const FULL_ZS = 37, MIN_ZS = 15.8;                          // base heights for the reference's latch and for the smallest one
-const LOW_LID = 14, GRIP = 8, LOW_GRIP = 6;
+const LOW_LID = 14, GRIP = 8;
 const LID_GAP = 0.15, CRUSH = 0.12, CRUSH_R = 1, PIN_X = -T - RIB - 2;
 const SEG = 64;
 
@@ -58,27 +58,25 @@ function layout(p, content) {
   const over = SLOPE + (S2 - 1) * T - RIB + slack;          // what the lid needs above the content's top
   const most = Math.max(GRIP, Math.min(c0.lidH - over, h - 8));
   // The case is as high as the content needs. A low one gives the base as much of that as it can, for the latch, and gets a
-  // lower lid and a smaller latch; only under MIN_ZS does the content have to be raised.
+  // lower lid and a smaller latch. The lowest content allowed, 21 mm, still leaves 6.8 mm to grip.
   const want = T + h - most;
-  const grip = want >= FULL_ZS ? most : T + h - GRIP >= MIN_ZS ? Math.min(most, Math.max(GRIP, T + h - FULL_ZS)) : Math.max(LOW_GRIP, T + h - MIN_ZS);
-  const zs = Math.max(MIN_ZS, T + h - grip), rise = zs + grip - h - T, lidH = Math.min(c0.lidH, Math.max(LOW_LID, grip + over));
+  const grip = want >= FULL_ZS ? most : T + h - GRIP >= MIN_ZS ? Math.min(most, Math.max(GRIP, T + h - FULL_ZS)) : T + h - MIN_ZS;
+  const zs = T + h - grip, lidH = Math.min(c0.lidH, Math.max(LOW_LID, grip + over));
   // The lid's latch backing reaches 1.6 inside the wall and would catch the content's top corner as it swings,
   // so the case is that much deeper on the latch side and the base wall is thickened to suit.
   const far = content.w + c + extra - PIN_X;                // hinge axis to the content's far edge
   const thick = Math.max(0, 1.6 - c - extra + Math.sqrt(far * far + grip * grip - 4.3 * 4.3) - far + 0.2);
   const inX = content.w + 2 * (c + extra) + thick, inY = long + 2 * extra;
-  return { ...shellDims({ inX, inY, height: zs + lidH, lidH, roundR }), gf, c, grip, rise, thick, extra, inR, flat: zs + grip + LID_GAP };
+  return { ...shellDims({ inX, inY, height: zs + lidH, lidH, roundR }), gf, c, grip, thick, extra, inR, flat: zs + grip + LID_GAP };
 }
 
 export function caseInfo(p, content) {
   const d = layout(p, content), n = d.latchYs.length;
   const notes = [];
-  if (d.rise > 0.05) notes.push(`The organizer stands ${d.rise.toFixed(1)} mm above the case floor on ${d.rise > 4 ? 'support ribs' : 'a raised floor'}, so that the latch fits below it.`);
   if (d.lidH < p.case.lidH - 0.5) notes.push(`The lid is ${d.lidH.toFixed(0)} mm high: this ${d.gf ? 'set' : 'organizer'} needs no more.`);
   if (n === 1) notes.push('The case is short, so it has one latch and one hinge.');
   return {
     outer: { l: d.inY + 2 * (T + RIB), w: d.inX + T + RIB + PIVOT_OUT + 4.3 - (PIN_X - KR), h: d.height },
-    floorRise: Math.max(0, d.rise),
     latches: n,
     filament: [{ length: 33, count: n, use: 'hinge' }, { length: 38, count: n, use: 'latch lever' }, { length: 27, count: n, use: 'latch hook' }],
     notes,
@@ -210,34 +208,6 @@ function hook(k, { drop, squeeze }) {
 
 // ---- fitting the content, in the organizer's frame ----
 
-/** Thin walls on a grid that hold the content at z = 0 over a floor `rise` below it. */
-function supports(k, d, content, cav) {
-  const { rise, gf } = d, [x0, x1, y0, y1] = cav;
-  const room = k.up(k.rrect(x1 - x0, y1 - y0, d.inR, (x0 + x1) / 2, (y0 + y1) / 2), rise, -rise);
-  if (rise <= 4) return room;
-  const w = 0.6, walls = [];
-  /** A wall along one axis at position `at`, widening at 45 degrees near the top to lo..hi. */
-  const wall = (alongX, at, lo = at - w, hi = at + w) => {
-    const flare = Math.max(at - w - lo, hi - at - w, 0);
-    const pts = k.poly([[at - w, -rise - 0.1], [at + w, -rise - 0.1], [at + w, -flare], [hi, -flare + (hi - at - w)], [hi, 0], [lo, 0], [lo, -flare + (at - w - lo)], [at - w, -flare]]);
-    walls.push(alongX ? k.alongX(pts, x0, x1) : k.alongY(pts, y0, y1));
-  };
-  for (const [alongX, size, a, b] of [[false, content.l, x0, x1], [true, content.w, y0, y1]]) {
-    if (gf) {
-      // every 21 mm: under each square's middle for the foot, under each grid line for the baseplate's ridge
-      const n = Math.round(size / GF.pitch), ridge = 2.85;
-      for (let i = 0; i < n; i++) wall(alongX, -size / 2 + (i + 0.5) * GF.pitch);
-      for (let i = 1; i < n; i++) { const at = -size / 2 + i * GF.pitch; wall(alongX, at, at - ridge, at + ridge); }
-      wall(alongX, a + w, a, -size / 2 + ridge);
-      wall(alongX, b - w, size / 2 - ridge, b);
-    } else {
-      const n = Math.max(2, Math.round(size / 20));
-      for (let i = 1; i < n; i++) wall(alongX, -size / 2 + i * size / n);
-    }
-  }
-  return k.union(walls).intersect(room);
-}
-
 /** Positions for crush ribs along a wall of this length, clear of the corners. */
 function spread(d, length, corner) {
   if (d.gf) {
@@ -253,7 +223,7 @@ function spread(d, length, corner) {
 /** Half-round ribs inside the base walls that bear lightly on the content, with a lead-in at the top. */
 function crushRibs(k, d, content, cav) {
   const [x0, x1, y0, y1] = cav, out = d.c + (d.gf ? GF.gap : 0) + CRUSH;
-  const bottom = d.gf ? GF.plate : -d.rise, top = d.zs - T - d.rise + 2.5, corner = Math.max(content.corner, d.inR);
+  const bottom = d.gf ? GF.plate : 0, top = d.zs - T + 2.5, corner = Math.max(content.corner, d.inR);
   // drawn on a wall at y = 0 that faces +Y; `back` slides the round into the wall
   const half = (back, z) => [k.circle(2 * CRUSH_R, 0, out - CRUSH_R - back, 32).intersect(k.rect(2 * CRUSH_R + 1, out + 0.4, 0, (out - 0.4) / 2)), z];
   const full = (z) => half(0, z), gone = (z) => half(out - 0.02, z);
@@ -276,10 +246,10 @@ function toBed(rotation, solids) {
 }
 
 export function buildCase(k, p, content, text) {
-  const d = layout(p, content), { inX, inY, c, rise, extra } = d;
+  const d = layout(p, content), { inX, inY, c, extra } = d;
   const raw = shell(k, d);
-  // reference frame -> organizer frame: (x, y, z) -> (y - yc, xc - x, z - T - rise)
-  const xc = c + extra + content.w / 2, yc = inY / 2, down = T + rise;
+  // reference frame -> organizer frame: (x, y, z) -> (y - yc, xc - x, z - T)
+  const xc = c + extra + content.w / 2, yc = inY / 2, down = T;
   const at = (x, y, z) => [y - yc, xc - x, z - down];
   const place = (s) => s.rotate([0, 0, -90]).translate([-yc, xc, -down]);
   const top = d.height - down, rim = d.zs - down;
@@ -290,10 +260,9 @@ export function buildCase(k, p, content, text) {
 
   let base = place(raw.base);
   const outer = [cav[0] - extra, cav[1] + extra, cav[2] - extra - d.thick, cav[3] + extra];
-  const liner = room(outline(...outer, d.roundR - T), -rise, rim).subtract(room(outline(...cav, d.inR), -rise - 1, rim + 1));
+  const liner = room(outline(...outer, d.roundR - T), 0, rim).subtract(room(outline(...cav, d.inR), -1, rim + 1));
   if (!liner.isEmpty()) base = base.add(liner);
-  if (extra) base = base.subtract(room(outline(...cav, d.inR), -rise, rim));
-  if (rise > 0.05) base = base.add(supports(k, d, content, cav));
+  if (extra) base = base.subtract(room(outline(...cav, d.inR), 0, rim));
   if (d.gf) {
     const slab = room(outline(...cav, d.inR), 0, GF.plate);
     base = base.add(slab.subtract(platePockets(k, Math.round(content.l / GF.pitch), Math.round(content.w / GF.pitch), 0)));

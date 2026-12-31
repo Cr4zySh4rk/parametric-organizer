@@ -41,7 +41,7 @@ test('grid bins merge to whole rectangles and split back', () => {
 test('settings are always safe', () => {
   assert.deepEqual(normalize({}).size, DEFAULTS.size);
   const p = normalize({ mode: 'gridfinity', size: { l: 'x', h: -5 }, grid: { cols: 99, bins: [{ c: 0, r: 0, cw: 50, rh: 1 }] }, layout: { split: 'x', parts: [] }, colors: { lid: 'red' } });
-  assert.equal(p.size.l, 100); assert.equal(p.size.h, 12); assert.equal(p.grid.cols, 6);
+  assert.equal(p.size.l, 100); assert.equal(p.size.h, 21); assert.equal(p.grid.cols, 6);
   assert.equal(resolve(p).bins.length, 12);
   assert.deepEqual(normalize(JSON.parse(JSON.stringify(p))), p);
 });

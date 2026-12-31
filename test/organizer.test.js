@@ -30,7 +30,7 @@ const layouts = {
   'corner 1': { size: { corner: 1 }, layout: evenGrid(3, 2) },
   'corner 4': { size: { corner: 4 }, layout: evenGrid(3, 2) },
   '90 mm wide bin': { size: { l: 93.2, w: 60, h: 30, corner: 1 }, layout: evenGrid(1, 1) },
-  'smallest bins with lids': { size: { l: 51.2, w: 33.2, h: 12, corner: 1 }, layout: evenGrid(3, 2) },
+  'smallest bins with lids': { size: { l: 51.2, w: 33.2, h: 21, corner: 1 }, layout: evenGrid(3, 2) },
   'gridfinity 1x1, 2 units': grid(1, 1, 2),
   'gridfinity 2x1, 4 units': grid(2, 1, 4, [bin(0, 0, 2, 1)]),
   'gridfinity 2x2, 8 units': grid(2, 2, 8, [bin(0, 0, 2, 2)]),
@@ -164,7 +164,7 @@ test('a 5 x 4 organizer with labels builds quickly', () => {
 });
 
 test('gridfinity feet drop into the plate pockets with room all round', () => {
-  for (const [cols, rows, units] of [[1, 1, 2], [2, 1, 4], [2, 2, 8], [1, 3, 4]]) {
+  for (const [cols, rows, units] of [[1, 1, 3], [2, 1, 4], [2, 2, 8], [1, 3, 4]]) {
     const r = build({ ...grid(cols, rows, units, [bin(0, 0, cols, rows)]), lids: false });
     const solid = r.parts[0].bodies[0].solid, plate = baseplate(k, cols, rows, 0);
     const box = solid.boundingBox();
