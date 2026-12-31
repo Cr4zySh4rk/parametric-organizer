@@ -39,4 +39,10 @@ npm run build   # writes docs/index.html
 
 `test/ui.py` drives the built page in Chrome with Playwright. `SPEC.md` describes how the parts fit together, and `ref/` holds the designs that the geometry is checked against.
 
-Built with [Manifold](https://github.com/elalish/manifold), [three.js](https://threejs.org), [opentype.js](https://opentype.js.org) and [fflate](https://github.com/101arrowz/fflate). Font licenses are in `assets/fonts/LICENSES.md`.
+Built with [Manifold](https://github.com/elalish/manifold), [three.js](https://threejs.org), [opentype.js](https://opentype.js.org) and [fflate](https://github.com/101arrowz/fflate).
+
+## License
+
+[MIT](LICENSE), copyright 2026 Adithya Manjunath. You can use, change and sell this and what you print with it. Keep the copyright notice with the code.
+
+The libraries and fonts that the app includes keep their own licenses: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) and [assets/fonts/LICENSES.md](assets/fonts/LICENSES.md).
