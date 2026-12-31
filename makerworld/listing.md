@@ -1,44 +1,55 @@
-> Owner: still needed before publishing: real photos. (Delete this line.)
-
 # Parametric Organizer with Snap Lids and Case
 
-**Summary:** A parts organizer you size yourself, with labelled snap-on hinged lids and a latching storage case.
+**Summary:** Size your own parts organizer: any bin layout, labelled snap-on hinged lids and a latching case.
 
-## What it does
+## Description
 
-I made this generator for small parts. Choose the size and bin layout and it builds a tray (or Gridfinity bins), a hinged lid for each bin that's big enough, and a case with printed latches.
+I made this to keep my M2 and M3 screws, nuts and heat-set inserts in order, then turned it into a generator so you can size it for your own parts.
 
-## Options
+Open it in the customizer, set the size and the bins, and it makes:
 
-**Bins:** rows go front to back, split by `|`; numbers are relative widths.
+- a tray with bins of any size, or separate Gridfinity bins
+- a snap-on hinged lid for each bin that is big enough, with your label on it
+- a case that fits around it, with printed latches
 
-- `1,1,1,1,1 | 2,1,1`: five small bins in front, then one double-width and two single.
-- `1.5: 2,1 | 1,1,1`: a front row 1.5 times deeper. `30mm` sets an exact size.
+Trays, lids, case and latches are kept on separate plates.
 
-For a big bin, draw a letter map; matching letters join: `A A B C | A A D E`.
+**The first photo** shows my own print: the tray and engraved lids in a clear box with 100 x 69.6 mm of space inside. The other pictures are renders.
 
-**Labels:** `M3,M4 | Nuts,Washers`, or with a map `A = M3 x10, B = Nuts`. `;` starts a new line. Engraved, embossed or flush, in one or two colors.
+### Setting up the bins
 
-You can also set corner radius, case title, snugness and colors, or switch off lids or the case.
+Type the front row first and split rows with `|`. The numbers are relative widths.
 
-## Print settings
+- `1,1,1,1,1 | 2,1,1` makes five equal bins in front, with one double-width bin and two singles behind them.
+- `1.5: 2,1 | 1,1,1` makes the front row 1.5 times deeper.
+- `30mm` in place of a number sets an exact width.
 
-No supports. 3 walls. Lids: 100 % infill. Levers and hooks: 4 walls, 100 % infill.
+For one big bin, draw a letter map. Squares with the same letter join up: `A A B C | A A D E`.
 
-## Assembly
+### Labels
 
-Axles are 1.75 mm filament: 33 mm per case hinge, 38 mm per latch lever, 27 mm per latch hook.
+Type them in the same order as the bins: `M3,M4 | Nuts,Washers`. With a letter map, use `A = M3 x10, B = Nuts`. A `;` starts a new line. Labels can be engraved, embossed or flush, in one or two colors.
 
-To fit a bin lid, put the plain pin into its hole first, then press the sloped pin down over the other wall until it snaps in.
+### Print settings
 
-## Tested so far
+- No supports
+- 3 walls for the tray and case
+- 100 % infill for the bin lids
+- 4 walls and 100 % infill for the latch levers and hooks
 
-The bin lids' hinge and snap were printed and refined on a real printer. The case and its snug ribs in this version have not been printed yet.
+### Assembly
 
-## Credits and license
+**Bin lids:** put the plain pin into its hole first, then press the sloped pin down over the other wall until it snaps in.
+
+**Case:** the axles are pieces of 1.75 mm filament. Cut 33 mm for each hinge, 38 mm for each latch lever and 27 mm for each latch hook.
+
+### What has been tested
+
+I have printed and refined the tray, the lid hinge and the snap. The case in this version has not been printed yet, so print it as a test first and tell me how it fits.
 
 Gridfinity is by Zack Freedman.
 
-License: Creative Commons Attribution 4.0 (CC BY 4.0). Use it, change it and sell prints, just credit me and link back to this model.
+## Form fields
 
-**Tags:** organizer, storage, gridfinity, parametric, parts box, hinged lid, case, hardware, screws, workshop
+- **License:** Creative Commons Attribution 4.0 (CC BY 4.0)
+- **Tags:** organizer, storage, gridfinity, parametric, customizable, parts box, screws, hinged lid, case, workshop
