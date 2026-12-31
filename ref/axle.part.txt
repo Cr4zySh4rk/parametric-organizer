@@ -1,0 +1,11 @@
+partdown 3
+part "Filament axle" {
+  material "ABS"
+  color "#f1efe9"
+  bought
+  designation "1.75 mm filament, cut {length:mm} plus 1.5 mm to melt"
+  param length = 33 mm in 10..80 mm "Length"
+  sketch plan on xy { outline = circle(d: 1.75 mm) }
+  rod = extrude(plan, length)
+  frame end = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,43 @@
+partdown 3
+part "Latch lever" {
+  use base = part("base.part")
+  use lid = part("lid.part")
+  // why: a second color, as on the box that the user likes.
+  material "ABS"
+  color "#d8322a"
+  made by print(walls: 4, infill: 100, supports: false)
+  or made by print(walls: 4, infill: 100, supports: false), material "PETG"
+
+  param reach = 23 mm in 18..30 mm "Pivot to the lever's end"
+  // why: the hook's axle sits just past the line from the pivot to the hook, so a pull on the lid presses the lever shut.
+  param throw = 4.3 mm in 3.5..5 mm "Pivot down to the hook's axle"
+  param past = 1 mm in 0.6..1 mm "Hook's axle set back from the pivot"
+
+  // Drawn closed, about its pivot. x points away from the case.
+  let front = 2.3 mm
+  let back = 0.1 mm - base.rib - base.pivot_out
+  sketch side on xz(0 mm - base.latch_w / 2) {
+    outline = polygon([[front, 0.6 mm - reach], [front, 1.3 mm], [1.3 mm, 2.3 mm], [0 mm - 1.6 mm, 2.3 mm], [0 mm - 2.5 mm, 1.5 mm], [back, 0 mm - 1.6 mm], [back, 0 mm - throw - 2.4 mm], [0 mm - 0.5 mm, 0 mm - throw - 5.5 mm], [0 mm - 0.5 mm, 6 mm - reach], [1 mm, 0 mm - reach], [front - 0.6 mm, 0 mm - reach]])
+  }
+  body = extrude(side, base.latch_w)
+  // Room for the hook between the lever's two cheeks.
+  let gap_w = lid.hook_w + 0.8 mm
+  sketch gap_plan on yz(6 mm) { outline = rect(gap_w, 20 mm, center: [0, 10 mm - throw - 3.6 mm]) }
+  gap = cut(gap_plan, depth: 12 mm)
+
+  // Holes for the filament axles, narrowed toward the case because the front lies on the bed. The hook's hole is closed at one end and flared at the other, so that the filament's melted end locks in it.
+  let point = formula(d, ax, az, is: circle(d: d, center: [ax, az]) + polygon([[ax - d * 0.35355, az + d * 0.35355], [ax - d / 2 - 0.05 mm, az + d * 0.2071 - 0.05 mm], [ax - d / 2 - 0.05 mm, az - d * 0.2071 + 0.05 mm], [ax - d * 0.35355, az - d * 0.35355], [ax, az]]))
+  sketch pivot_plan on xz(0 mm + base.latch_w / 2 + 1 mm) { outline = point(base.side_hole, 0, 0) }
+  pivot_hole = cut(pivot_plan, depth: base.latch_w + 2 mm)
+  sketch hook_axle_plan on xz(base.latch_w / 2 - 0.7 mm) { outline = point(base.side_hole, 0 mm - past, 0 mm - throw) }
+  hook_axle_hole = cut(hook_axle_plan, depth: base.latch_w)
+
+  sketch flare_out on xz(0 mm - base.latch_w / 2 - 0.1 mm) { outline = circle(r: base.side_hole / 2 + 0.7 mm, center: [0 mm - past, 0 mm - throw]) }
+  sketch flare_in on xz(0 mm - base.latch_w / 2 + 0.8 mm) { outline = circle(r: base.side_hole / 2 - 0.1 mm, center: [0 mm - past, 0 mm - throw]) }
+  hook_axle_flare = cut(loft: [flare_out, flare_in])
+
+  frame print_bed = place(origin: [front, 0, 0 mm - 8 mm], z: [1, 0, 0])
+  frame pin = place(origin: [0, 0, 0], z: [0, -1, 0], x: [1, 0, 0])
+  frame hook_pin = place(origin: [0 mm - past, 0, 0 mm - throw], z: [0, -1, 0], x: [1, 0, 0])
+  frame hook_axle = place(origin: [0 mm - past, 0.75 mm - base.latch_w / 2, 0 mm - throw], z: [0, 1, 0], x: [1, 0, 0])
+}

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:">
+<meta name="color-scheme" content="light dark">
+<title>Parametric organizer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='3' width='14' height='10' rx='2' fill='%232f62c9'/%3E%3Crect x='6' y='10' width='4' height='4' rx='1' fill='%23d8322a'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body>
+<main id="stage" aria-label="Model">
+  <div id="viewbar">
+    <div class="seg" role="radiogroup" aria-label="View" id="mode">
+      <label><input type="radio" name="mode" value="closed" checked><span>Closed</span></label>
+      <label><input type="radio" name="mode" value="open"><span>Open</span></label>
+      <label><input type="radio" name="mode" value="exploded"><span>Exploded</span></label>
+      <label><input type="radio" name="mode" value="plates"><span>Plates</span></label>
+    </div>
+    <div class="tools">
+      <label class="inline" id="caselidbox">Case lid
+        <select id="caselid"><option value="solid">Solid</option><option value="see">See-through</option><option value="hidden">Hidden</option></select>
+      </label>
+      <button type="button" id="fit">Fit view</button>
+    </div>
+  </div>
+  <div id="view">
+    <canvas id="gl" aria-label="3D preview. Drag to turn, scroll to zoom, right-drag to move."></canvas>
+    <div id="platenames" aria-hidden="true"></div>
+    <p id="busy" role="status">Updating</p>
+    <p id="dims"></p>
+    <div id="error" role="alert" hidden></div>
+  </div>
+  <section id="notes" aria-labelledby="noteshead" hidden><h2 id="noteshead">Notes</h2><ul id="notelist"></ul></section>
+</main>
+
+<aside id="panel" aria-label="Settings">
+  <header>
+    <h1>Parametric organizer</h1>
+    <div class="row tight">
+      <button type="button" id="undo" title="Undo (Ctrl+Z)">Undo</button>
+      <button type="button" id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+      <span class="grow"></span>
+      <button type="button" id="link" title="Copy a link that carries these settings">Copy link</button>
+      <button type="button" id="save" title="Save settings as a file">Save</button>
+      <button type="button" id="open" title="Open a saved settings file">Open</button>
+      <button type="button" id="reset">Reset</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+    <p id="flash" role="status"></p>
+  </header>
+
+  <div id="scroll">
+  <section aria-labelledby="h-size">
+    <h2 id="h-size">Size</h2>
+    <label class="switch"><input type="checkbox" role="switch" id="gf"><span>Make compatible with Gridfinity</span></label>
+    <div id="size-org">
+      <div class="cols3">
+        <label class="field">Length<span class="unit"><input type="number" id="l" step="1">mm</span></label>
+        <label class="field">Width<span class="unit"><input type="number" id="w" step="1">mm</span></label>
+        <label class="field">Height<span class="unit"><input type="number" id="h" step="1">mm</span></label>
+      </div>
+      <p class="hint">Outside size of the organizer.</p>
+      <details><summary>Corners and floor</summary>
+        <div class="cols3">
+          <label class="field">Corner radius<span class="unit"><input type="number" id="corner" step="0.5">mm</span></label>
+          <label class="field">Floor<span class="unit"><input type="number" id="floor" step="0.2">mm</span></label>
+        </div>
+      </details>
+    </div>
+    <div id="size-gf" hidden>
+      <div class="cols3">
+        <label class="field">Columns<span class="unit"><input type="number" id="cols" step="1">× 42</span></label>
+        <label class="field">Rows<span class="unit"><input type="number" id="rows" step="1">× 42</span></label>
+        <label class="field">Height<span class="unit"><input type="number" id="units" step="1">× 7</span></label>
+      </div>
+      <p class="hint" id="gfmm"></p>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-bins">
+    <h2 id="h-bins">Bins</h2>
+    <label class="switch"><input type="checkbox" role="switch" id="lids"><span>Snap-on lids</span></label>
+    <div id="even" class="row end">
+      <label class="field narrow">Across<input type="number" id="ex" min="1" max="20" step="1" value="5"></label>
+      <label class="field narrow">Deep<input type="number" id="ey" min="1" max="20" step="1" value="4"></label>
+      <button type="button" id="evengrid">Even grid</button>
+    </div>
+    <svg id="plan" tabindex="0" role="application" aria-label="Bin plan seen from above, front at the bottom. Arrow keys select bins."></svg>
+    <p class="hint" id="planhint"></p>
+    <fieldset id="binform">
+      <legend id="binname">Selected bin</legend>
+      <label class="field">Label<textarea id="label" rows="2" placeholder="Enter starts a new line" maxlength="80"></textarea></label>
+      <div class="cols3" id="binsize">
+        <label class="field">Inside width<span class="unit"><input type="number" id="bw" step="0.5">mm</span></label>
+        <label class="field">Inside depth<span class="unit"><input type="number" id="bd" step="0.5">mm</span></label>
+      </div>
+      <p class="hint" id="binhint"></p>
+      <div class="row" id="org-actions">
+        <button type="button" id="splitx">Split side by side</button>
+        <button type="button" id="splity">Split front to back</button>
+        <button type="button" id="remove">Remove</button>
+      </div>
+      <div class="row" id="gf-actions" hidden>
+        <button type="button" id="unmerge">Split into squares</button>
+      </div>
+      <label class="check"><input type="checkbox" id="binlid"><span>Lid on this bin</span></label>
+    </fieldset>
+  </section>
+
+  <section aria-labelledby="h-labels">
+    <h2 id="h-labels">Labels</h2>
+    <div class="seg full" role="radiogroup" aria-label="Label style">
+      <label><input type="radio" name="style" value="engraved"><span>Engraved</span></label>
+      <label><input type="radio" name="style" value="embossed"><span>Embossed</span></label>
+      <label><input type="radio" name="style" value="embedded"><span>Embedded</span></label>
+    </div>
+    <p class="hint" id="stylehint"></p>
+    <label class="check"><input type="checkbox" id="tcolor"><span>Print labels in a second color</span></label>
+    <div class="cols2">
+      <label class="field">Size<select id="sizemode"><option value="fit">Largest that fits</option><option value="mm">Set in mm</option></select></label>
+      <label class="field">Letter height<span class="unit"><input type="number" id="tsize" step="0.5">mm</span></label>
+      <label class="field">Font<select id="font"></select></label>
+      <label class="field">Depth<span class="unit"><input type="number" id="depth" step="0.1">mm</span></label>
+    </div>
+    <label class="check"><input type="checkbox" id="bold"><span>Bold</span></label>
+  </section>
+
+  <section aria-labelledby="h-case">
+    <h2 id="h-case">Rugged case</h2>
+    <label class="switch"><input type="checkbox" role="switch" id="case"><span>Add a rugged case</span></label>
+    <div id="casebox">
+      <label class="field">Title on the lid<input type="text" id="title" maxlength="60" autocomplete="off"></label>
+      <label class="field"><span>Play around the organizer <output id="playout" for="play"></output></span>
+        <input type="range" id="play" step="0.05"></label>
+      <div class="scale" aria-hidden="true"><span>Snug</span><span>Loose</span></div>
+      <label class="field narrow">Lid height<span class="unit"><input type="number" id="lidh" step="1">mm</span></label>
+      <dl id="caseinfo">
+        <dt>Case outside</dt><dd id="ci-size"></dd>
+        <dt>Latches</dt><dd id="ci-latches"></dd>
+        <dt>Cut from 1.75 mm filament</dt><dd id="ci-fil"></dd>
+      </dl>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-colors">
+    <h2 id="h-colors">Colors</h2>
+    <div id="swatches">
+      <label><input type="color" id="c-body"><span>Body</span></label>
+      <label><input type="color" id="c-lid"><span>Lids</span></label>
+      <label><input type="color" id="c-text"><span>Labels</span></label>
+      <label><input type="color" id="c-case"><span>Case</span></label>
+      <label><input type="color" id="c-latch"><span>Latches</span></label>
+    </div>
+  </section>
+  </div>
+
+  <footer>
+    <div id="toobig" role="alert" hidden></div>
+    <div class="row end">
+      <label class="field grow">Printer<select id="printer"></select></label>
+      <button type="button" id="download" class="primary">Download 3MF</button>
+    </div>
+    <p id="switched" role="status" hidden></p>
+    <p id="counts" class="hint" role="status">Building the model</p>
+  </footer>
+</aside>
+<!--ASSETS-->
+<script>/*JS*/</script>
+</body>
+</html>

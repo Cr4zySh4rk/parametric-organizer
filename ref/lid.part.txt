@@ -1,0 +1,81 @@
+partdown 3
+part "Case lid" {
+  use base = part("base.part")
+  // why: matches the base.
+  material "ABS"
+  color "#2f62c9"
+  made by print(walls: 3, infill: 20, supports: false)
+  or made by print(walls: 3, infill: 20, supports: false), material "PETG"
+  or made by print(process: "MJF"), material "PA12"
+
+  param slope = 8 mm in 4..9 mm "Width of the bevel around the lid"
+
+  param hinge_side = 0.25 mm in 0.15..0.5 mm "Gap each side of the hinge knuckle"
+
+  let t = base.t
+  let zs = base.zs
+  let h = base.height
+  let rx = base.rim_x
+
+  // why: the user wants the lid flat and clean, inside and out. A wide bevel runs round it.
+  let box = formula(out, is: rect(base.in_x + 2 * out, base.in_y + 2 * out, center: [base.mid_x, base.mid_y], corner: base.round_r - t + out))
+  sketch block_plan on xy(zs) { outline = box(t + base.rib) }
+  block = extrude(block_plan, h - zs)
+  top_bevel = chamfer(edges(block.top, block.sides), slope)
+  hollow = shell(open: block.bottom, wall: t)
+
+  // The base's ribs carry on as raised blocks over the bevel.
+  let bx = base.rib_x
+  let by = base.rib_y
+  let inner_z = h - slope - 0.4142 * t
+  sketch rib_plan on xy(inner_z) {
+    outline = repeat(rect(base.rib_w, base.in_y + 2 * t + 2 * base.rib, center: [0, base.mid_y]), at: [[bx[0], 0], [bx[1], 0]]) + repeat(rect(base.in_x + 2 * t + 2 * base.rib, base.rib_w, center: [base.mid_x, 0]), at: [[0, by[0]], [0, by[1]], [0, by[2]], [0, by[3]]]) - box(t + base.rib - slope - 0.8 mm)
+  }
+  ribs = extrude(rib_plan, h - inner_z)
+  rib_tops = chamfer(edges(ribs.sides, ribs.top, convex), 1.2 mm)
+
+  // Clears the blocks out of the inside, so that they can't touch the wheel.
+  sketch clear_low on xy(inner_z) { outline = box(base.rib) }
+  sketch clear_high on xy(h - t) { outline = box(t + base.rib - slope - 0.4142 * t) }
+  clear = cut(loft: [clear_low, clear_high])
+
+  // Solid backing behind each hinge, then room for the base's knuckles, then the lid's own.
+  let kr = base.kr
+  let hx = base.hinge_x
+  let hy = base.hinge_y[0]
+  sketch pad_plan on xy(zs) { outline = rect(3 mm, 35 mm, center: [0 mm - t - base.rib + 2 mm, hy]) }
+  pad = extrude(pad_plan, 8 mm)
+  sketch room on xz(0 mm - hy + 18 mm) { outline = circle(r: kr + 0.4 mm, center: [hx, zs]) }
+  gap = cut(room, depth: 36 mm)
+  let knuckle = formula(ax, az, wall_x, is: circle(r: kr, center: [ax, az]) + polygon([[wall_x, az], [ax, az], [ax - kr * 0.7071, az + kr * 0.7071], [wall_x, az + kr * 1.4142 + abs(ax - wall_x)]]))
+  // why: a close fit between the base's knuckles, so the lid doesn't slide or rock sideways.
+  let knuckle_w = base.hinge_slot - 2 * hinge_side
+  sketch knuckle_plan on xz(0 mm - hy - knuckle_w / 2) { outline = knuckle(hx, zs, 0 mm - t - base.rib + 1 mm) }
+  hinge = extrude(knuckle_plan, knuckle_w)
+  // why: the lid turns on the filament here. Close side gaps keep it from wobbling.
+  let tear = formula(d, ax, az, s, is: circle(d: d, center: [ax, az]) + polygon([[ax - d * 0.35355, az + s * d * 0.35355], [ax - d * 0.2071 + 0.05 mm, az + s * (d / 2 + 0.05 mm)], [ax + d * 0.2071 - 0.05 mm, az + s * (d / 2 + 0.05 mm)], [ax + d * 0.35355, az + s * d * 0.35355], [ax, az]]))
+  sketch free_plan on xz(0 mm - hy + 8 mm) { outline = tear(base.side_hole, hx, zs, -1) }
+  free_hole = cut(free_plan, depth: 16 mm)
+  pad_b = repeat(pad, count: 2, by: base.step_y)
+  gap_b = repeat(gap, count: 2, by: base.step_y)
+  hinge_b = repeat(hinge, count: 2, by: base.step_y)
+  free_b = repeat(free_hole, count: 2, by: base.step_y)
+
+  // why: each hook drops into a pocket in the band, so nothing stands out. A pad inside backs the wall up, clear of the car and transmitter.
+  param hook_w = 16 mm in 12..20 mm "Hook width"
+  // why: the user wants the latches to grip more firmly, so the hook reaches further into the lid.
+  param groove = 4 mm in 2.5..4.5 mm "Depth of the groove the hook catches in"
+  let catch_z = zs + 6.5 mm
+  let back_x = rx - groove - 2 mm
+  let ly = base.latch_y[0]
+  sketch backing_plan on xz(0 mm - ly - hook_w / 2 - 3.5 mm) { outline = polygon([[rx - 1 mm, catch_z - 3.7 mm], [back_x + 1.5 mm, catch_z - 3.7 mm], [back_x, catch_z - 2.2 mm], [back_x, h - slope + groove + 0.4 mm], [rx - 1 mm, h - slope]]) }
+  backing = extrude(backing_plan, hook_w + 7 mm)
+  sketch pocket_plan on xz(0 mm - ly + hook_w / 2 + 0.5 mm) { outline = polygon([[rx - groove, catch_z - 0.16 * groove], [rx, catch_z], [rx + 2 mm, catch_z + 0.32 mm], [rx + 2 mm, h - slope + groove + 0.3 mm], [rx - groove, h - slope + groove + 0.3 mm]]) }
+  pocket = cut(pocket_plan, depth: hook_w + 1 mm)
+  let step_l = [0, base.latch_y[1] - ly, 0]
+  backing_b = repeat(backing, count: 2, by: step_l)
+  pocket_b = repeat(pocket, count: 2, by: step_l)
+
+  frame print_bed = place(block.top, at: [0, 0])
+  frame hinge_pin = place(origin: [hx, 0, zs], z: [0, -1, 0], x: [1, 0, 0])
+}

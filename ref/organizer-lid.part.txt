@@ -1,0 +1,100 @@
+partdown 3
+part "Lid" {
+  use tray = part("tray.part")
+  material "PLA"
+  color "#2f6db5"
+  made by print(walls: 3, infill: 100, supports: false)
+  or made by print(walls: 3, infill: 100), material "PETG"
+
+  param corner: count = 0 in -1..1 "Round corner: -1 left, 0 none, 1 right"
+  param side_gap = 0.2 mm in 0.15..0.4 mm "Gap each side"
+  param thick = 1.8 mm in 1.6..1.8 mm "Lid thickness"
+  param reach = 0.65 mm in 0.45..0.7 mm "Hinge pins: how far into the wall"
+  param hinge_gap = 0.35 mm in 0.3..0.45 mm "Gap at the hinge barrel"
+  param keep_gap = 0.12 mm in 0.05..0.2 mm "Gap at the keeper pads"
+  // why: the first print barely gripped. The numbered test lids show which of these suits your printer.
+  param snap: count = 3 in 1..4 "Snap: 1 light to 4 firm"
+  param click_w = 1.4 mm in 1..1.6 mm "Click finger width: more is stiffer"
+  param guide = 0.15 mm in 0.05..0.2 mm "Guide pad opposite the click"
+
+  // The hinge line is the origin. The lid closes toward -Y, with its top at `top`.
+  let top = tray.drop
+  // Each step grips 0.1 mm harder and fits the hinge 0.05 mm closer.
+  let bump = [0.65 mm, 0.75 mm, 0.85 mm, 0.95 mm][snap - 1]
+  let pin_d = [1.75 mm, 1.8 mm, 1.85 mm, 1.9 mm][snap - 1]
+  let half = tray.bin_l / 2 - side_gap
+  let front = tray.bin_w - tray.back - side_gap
+
+  // Side view: rounded behind the hinge line, so it can swing past the wall, and thick in front to carry the pins.
+  sketch profile on yz {
+    plate = path([0, top], line([-front, top]), line([-front, top - thick]), line([-4 mm, top - thick]), line([-2.6 mm, -1.4 mm]), line([-1.4283 mm, -1.4 mm]), arc([0, top], center: [0, 0], way: ccw))
+  }
+  plate = extrude(profile, 2 * half, both: true)
+
+  let hand = [1, -1, -1][corner + 1]
+  // Follows the box's round corner on a corner lid.
+  let r_big = tray.inner_r - side_gap
+  sketch corner_plan on xy { keep_in = rect(2 * half, 60 mm, center: [0, 30 mm - front], corner: [[r_big, 0.6 mm, 0.6 mm][corner + 1], [0.6 mm, 0.6 mm, r_big][corner + 1], 0.6 mm, 0.6 mm]) }
+  corners = cut(corner_plan, outside: true)
+
+  // A tab to lift with a fingernail.
+  sketch tab_plan on plate.top { tab = rect(8 mm, 1.65 mm, center: [0, -front - 0.65 mm + 0.825 mm], corner: [0.4 mm, 0.4 mm, 0, 0]) }
+  tab = extrude(tab_plan, 1 mm, down: true)
+
+  // A slit frees the click finger.
+  // why: the click finger is wide enough to push back hard, so the lid snaps, and long enough not to crack.
+  // Where the pad sits: near the front, or behind a round corner.
+  let pad_y = [8.4 mm, front - 1.75 mm, 8.4 mm][corner + 1]
+  let click_root = -3 mm
+  sketch slit_plan on plate.top {
+    click_slit = slot(from: [hand * (half - click_w - 0.55 mm), -front - 5 mm], to: [hand * (half - click_w - 0.55 mm), click_root - 0.55 mm], width: 1.1 mm)
+  }
+  slits = cut(slit_plan)
+
+  // The barrel's ends stand back a little from the walls.
+  // why: an open lid can slide this far, so one pin goes in fully and the other has less wall to pass.
+  let step = hinge_gap - side_gap
+  sketch relief_plan on xy(5 mm) { relief = rect(step + 1 mm, 6 mm, center: [half - step + (step + 1 mm) / 2, 1 mm]) + rect(step + 1 mm, 6 mm, center: [-half + step - (step + 1 mm) / 2, 1 mm]) }
+  relief = cut(relief_plan, depth: 10 mm)
+  // A touch more behind the pin that goes in first, so the lid can tilt.
+  sketch tilt_plan on xy(5 mm) { tilt_room = rect(step + 0.17 mm + 1 mm, 4 mm, center: [hand * (half - step - 0.17 mm + (step + 1.17 mm) / 2), 2.6 mm]) }
+  tilt_room = cut(tilt_plan, depth: 10 mm)
+
+  // Keeper pads just in front of the barrel.
+  // why: they sit above the rim while the lid stands open, and drop between the walls as it closes, so a shutting lid cannot slide off a pin.
+  let keep_out = side_gap - keep_gap
+  sketch keeper_plan on xy(0.35 mm) { keepers = rect(2 * (half + keep_out), 1 mm, center: [0, -2.75 mm]) }
+  keepers = extrude(keeper_plan, 1.3 mm)
+
+  // Two solid hinge pins, one piece with the lid.
+  let pin_end = tray.bin_l / 2 + reach
+  sketch pins_plan on yz { pins = circle(d: pin_d) }
+  pins = extrude(pins_plan, 2 * pin_end, both: true)
+  // why: this slope faces down only while the lid stands open, to help the second pin over the wall. Shut, the pins rest on their full round.
+  let side = -hand
+  sketch lead_plan on xy { lead = polygon([[side * (pin_end - reach), pin_d / 2 + 0.1 mm], [side * (pin_end - reach), pin_d / 2], [side * pin_end, 0.1 mm], [side * (pin_end + 0.4 mm), 0.1 mm], [side * (pin_end + 0.4 mm), pin_d / 2 + 0.1 mm]]) }
+  lead_in = cut(lead_plan, depth: 4 mm, both: true)
+
+  // The bump that clicks into the tray's side groove.
+  let bz = top - 1 mm
+  // Sloped to ride over the rim, with a blunt tip that lasts.
+  sketch bump_plan on xz(front - 1.75 mm) { ridge = polygon([[hand * (half - 0.3 mm), bz + 0.8 mm], [hand * half, bz + 0.8 mm], [hand * (half + bump), bz + 0.1 mm], [hand * (half + bump), bz - 0.1 mm], [hand * half, bz - 0.8 mm], [hand * (half - 0.3 mm), bz - 0.8 mm]]) }
+  bump_ridge = extrude(bump_plan, 2.6 mm, both: true)
+  // Sloped ends, so the bump slides out of its groove without catching.
+  let by = -front + 1.75 mm
+  sketch bump_ends_plan on xy(top) {
+    front_end = polygon([[hand * half, by - 1.4 mm], [hand * half, by - 1.3 mm], [hand * (half + 1.1 mm), by - 0.4 mm], [hand * (half + 1.1 mm), by - 1.4 mm]])
+    back_end = polygon([[hand * half, by + 1.4 mm], [hand * half, by + 1.3 mm], [hand * (half + 1.1 mm), by + 0.4 mm], [hand * (half + 1.1 mm), by + 1.4 mm]])
+  }
+  bump_ends = cut(bump_ends_plan, depth: thick)
+  // A pad opposite, almost touching the wall, so the lid cannot slide away from its click.
+  let pad_r = [r_big + guide, 0.6 mm, r_big + guide][corner + 1]
+  sketch pad_plan on xy(top - thick + 0.5 mm) {
+    edge_line = rect(2 * (half + guide), 60 mm, center: [0, 30 mm - front - guide], corner: [[pad_r, 0.6 mm, 0.6 mm][corner + 1], [0.6 mm, 0.6 mm, pad_r][corner + 1], 0.6 mm, 0.6 mm])
+    band = rect(1.3 mm, 2.6 mm, center: [-hand * (half - 0.25 mm), -pad_y])
+    pad = edge_line & band
+  }
+  pad = extrude(pad_plan, thick - 0.8 mm)
+  frame pin = place(origin: [0, 0, 0], z: [-1, 0, 0], x: [0, 0, 1])
+  frame print_bed = place(plate.top, at: [0, -5 mm])
+}

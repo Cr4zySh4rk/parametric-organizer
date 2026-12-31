@@ -1,0 +1,52 @@
+partdown 3
+assembly "RC car carry case" {
+  use base = part("base.part")
+  use lid = part("lid.part")
+  use lever_a = part("lever.part")
+  use lever_b = part("lever.part")
+  use hook_a = part("hook.part")
+  use hook_b = part("hook.part")
+  use hinge_axle_a = part("axle.part", length: 33 mm)
+  use hinge_axle_b = part("axle.part", length: 33 mm)
+  use lever_axle_a = part("axle.part", length: 38 mm)
+  use lever_axle_b = part("axle.part", length: 38 mm)
+  use hook_axle_a = part("axle.part", length: 27 mm)
+  use hook_axle_b = part("axle.part", length: 27 mm)
+  // The things it carries, drawn as stand-ins.
+  use car = part("car.part")
+  use transmitter = part("transmitter.part")
+  use holder = part("holder.part")
+  use cam = part("cam.part")
+  use holder_magnet = part("magnet.part")
+  use dock_magnet = part("magnet.part")
+  use cable = part("cable.part")
+
+  joint lid_hinge = revolute(base.hinge, lid.hinge_pin, limit: 0..150 deg, at: 105 deg, same_way: true)
+  joint latch_a = revolute(base.latch_a, lever_a.pin, limit: 0..130 deg, at: 68 deg, same_way: true)
+  joint latch_b = revolute(base.latch_b, lever_b.pin, limit: 0..130 deg, at: 68 deg, same_way: true)
+  joint hook_a_swing = revolute(lever_a.hook_pin, hook_a.pin, limit: -70..2 deg, at: -68 deg, same_way: true)
+  joint hook_b_swing = revolute(lever_b.hook_pin, hook_b.pin, limit: -70..2 deg, at: -68 deg, same_way: true)
+  joint axle_a_in = fixed(base.axle_a, hinge_axle_a.end, same_way: true)
+  joint axle_b_in = fixed(base.axle_b, hinge_axle_b.end, same_way: true)
+  joint lever_axle_a_in = fixed(base.latch_axle_in_a, lever_axle_a.end, same_way: true)
+  joint lever_axle_b_in = fixed(base.latch_axle_in_b, lever_axle_b.end, same_way: true)
+  joint hook_axle_a_in = fixed(lever_a.hook_axle, hook_axle_a.end, same_way: true)
+  joint hook_axle_b_in = fixed(lever_b.hook_axle, hook_axle_b.end, same_way: true)
+  joint car_in = fixed(base.car_seat, car.seat, same_way: true)
+  joint tx_in = fixed(base.tx_seat, transmitter.seat, same_way: true)
+  joint cable_in = fixed(base.cable_seat, cable.seat, same_way: true)
+  joint holder_on = fixed(base.dock_seat, holder.magnet_seat, same_way: true)
+  joint cam_in = fixed(holder.cam_seat, cam.seat, same_way: true)
+  joint holder_magnet_in = fixed(holder.magnet_seat, holder_magnet.seat, same_way: true)
+  joint dock_magnet_in = fixed(base.dock_magnet, dock_magnet.seat, same_way: true)
+
+  fit dock_press = pressed(dock_magnet, base, by: 0.16 mm)
+  fit holder_press = pressed(holder_magnet, holder, by: 0.16 mm)
+  fit hook_spring = pressed(cam, holder, by: 0.35 mm)
+
+  // The hooks are drawn unstretched, so shut they overlap the lid by their squeeze.
+  fit clamp_a = pressed(hook_a, lid, by: 0.5 mm)
+  fit clamp_b = pressed(hook_b, lid, by: 0.5 mm)
+
+  pose closed = [lid_hinge: 0 deg, latch_a: 0 deg, latch_b: 0 deg, hook_a_swing: 0 deg, hook_b_swing: 0 deg]
+}

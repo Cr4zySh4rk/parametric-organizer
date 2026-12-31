@@ -1,0 +1,195 @@
+partdown 3
+part "Case base" {
+  use car = part("car.part")
+  use tx = part("transmitter.part")
+  use cable = part("cable.part")
+  use magnet = part("magnet.part")
+  // why: the user prints this in ABS.
+  material "ABS"
+  color "#2f62c9"
+  made by print(walls: 3, infill: 20, supports: false)
+  or made by print(walls: 3, infill: 20, supports: false), material "PETG"
+  or made by print(process: "MJF"), material "PA12"
+
+  param t = 1.6 mm in 1.2..3 mm "Wall and floor thickness"
+  param rib = 2.8 mm in 2.4..5 mm "How far the rim and ribs stand out"
+  param car_room = 1.2 mm in 0.5..5 mm "Room at each end of the car"
+  param car_side_room = 1.4 mm in 0.5..5 mm "Room at each side of the car"
+  param tx_room = 2.5 mm in 1..8 mm "Room around the transmitter"
+  param top_room = 2 mm in 1..8 mm "Room above the wheel"
+  param lid_h = 20 mm in 18..30 mm "Height of the lid"
+  param round_r = 10 mm in 6..11 mm "Corner radius"
+  param grip = 0.2 mm in 0..0.5 mm "Magnet squeeze across the ribs"
+  // why: the user wants every filament hole to finish at 2 mm. Small holes print smaller than drawn, by an amount that depends on which way they lie on the bed.
+  param axle_hole_d = 2 mm in 1.8..2.4 mm "Filament holes, finished size"
+  param sideways_add = 0.12 mm in 0..0.4 mm "Added to holes that print lying down"
+  param upright_add = 0.15 mm in 0..0.4 mm "Added to holes that print standing up"
+  let side_hole = axle_hole_d + sideways_add
+  let up_hole = axle_hole_d + upright_add
+
+  // why: the inside is only as large as the car and transmitter need, since the user wants it as compact as possible.
+  let in_x = max(car.car_l + 2 * car_room, tx.tx_w + 2 * tx_room)
+  let div_y = car.car_w + 2 * car_side_room
+  let tx_x = (in_x - tx.tx_w) / 2
+  let tx_y = div_y + t + tx_room
+  let in_y = tx_y + tx.tx_l + tx_room
+  let height = tx.tx_t + top_room + 2 * t
+  let zs = height - lid_h
+  let side_x = in_x + t
+  let rim_x = side_x + rib
+  let mid_x = in_x / 2
+  let mid_y = in_y / 2
+
+  // The outer block, then hollowed to a tray.
+  let box = formula(out, is: rect(in_x + 2 * out, in_y + 2 * out, center: [mid_x, mid_y], corner: round_r - t + out))
+  sketch block_plan on xy { outline = box(t) }
+  block = extrude(block_plan, zs)
+  foot_bevel = chamfer(edges(block.bottom, block.sides), 2.4 mm)
+  hollow = shell(open: block.top, wall: t)
+
+  // The smooth band that stiffens the open edge. Its 45 degree underside prints without supports.
+  sketch rim_plan on xy(zs) { outline = box(t + rib) - box(t / 2) }
+  rim = extrude(rim_plan, 9 mm, down: true)
+  rim_bevel = chamfer(edges(rim.end, rim.sides, convex), rib - 0.3 mm)
+
+  // Paired ribs run up the walls into the band.
+  let rib_w = 9 mm
+  let rib_x = [in_x * 0.25, in_x * 0.75]
+  let rib_y = [20 mm, 42 mm, in_y - 42 mm, in_y - 20 mm]
+  let bars = formula(is: repeat(rect(rib_w, in_y + 2 * t + 2 * rib, center: [0, mid_y]), at: [[rib_x[0], 0], [rib_x[1], 0]]) + repeat(rect(in_x + 2 * t + 2 * rib, rib_w, center: [mid_x, 0]), at: [[0, rib_y[0]], [0, rib_y[1]], [0, rib_y[2]], [0, rib_y[3]]]) - box(t / 2))
+  sketch rib_plan on xy { outline = bars() }
+  ribs = extrude(rib_plan, zs - 1 mm)
+  rib_feet = chamfer(edges(ribs.bottom, ribs.sides, convex), 1.2 mm)
+
+  // why: the user wants two very firm latches that still open easily. Each lever turns between a pair of ribs that run down to the floor to stiffen the wall, and its hook reaches up to the lid.
+  param latch_w = 28 mm in 22..34 mm "Lever width"
+  param latch_in = 70 mm in 68..80 mm "Latch centre from each end"
+  let latch_y = [latch_in, in_y - latch_in]
+  let lug_w = 5 mm
+  let pivot_out = 0.9 mm
+  let pivot_x = rim_x + pivot_out
+  let pivot_z = zs - 13.5 mm
+  let lug_side = formula(is: polygon([[side_x - 0.8 mm, 2.4 mm], [side_x + 0.6 mm, 0], [rim_x - 1.2 mm, 0], [rim_x, 1.2 mm], [rim_x, pivot_z - 4.8 mm - pivot_out], [pivot_x + 2.4 mm, pivot_z - 2.4 mm], [pivot_x + 2.4 mm, pivot_z + 2.4 mm], [rim_x - 0.2 mm, pivot_z + 5.7 mm], [rim_x - 0.2 mm, zs - 5 mm], [side_x - 0.8 mm, zs - 5 mm]]))
+  sketch lug_low on xz(0 mm - latch_y[0] + latch_w / 2 + 0.4 mm) { outline = lug_side() }
+  lug_a = extrude(lug_low, lug_w)
+  sketch lug_high on xz(0 mm - latch_y[0] - latch_w / 2 - 0.4 mm - lug_w) { outline = lug_side() }
+  lug_b = extrude(lug_high, lug_w)
+  lugs_more = repeat(lug_a + lug_b, count: 2, by: [0, latch_y[1] - latch_y[0], 0])
+
+  // The wall between the car and the transmitter, the fence beside the grip, and the cable section's wall, which ends before the trigger.
+  param fence_h = 44 mm in 25..50 mm "Height of the dividers"
+  param grip_room = 4.5 mm in 1.5..12 mm "Gap between the grip's foot and the cable wall"
+  let bay_x = tx_x + tx.foot_right + grip_room
+  let bay_end = tx_y + tx.trigger_y - 6 mm
+  let fence_x = tx_x + tx.grip_left - 2 mm - t / 2
+  sketch fence_plan on xy(t - 0.2 mm) {
+    divider = rect(in_x + 0.8 mm, t, center: [mid_x, div_y + t / 2])
+    grip_fence = stroke([[fence_x, div_y + t / 2], [fence_x + tx.grip_lean * 0.85, tx_y + 62 mm], [-0.4 mm, tx_y + 62 mm]], width: t)
+    bay_fence = rect(t, bay_end - div_y, center: [bay_x + t / 2, (bay_end + div_y) / 2])
+    outline = divider + grip_fence + bay_fence
+  }
+  fences = extrude(fence_plan, fence_h)
+
+  // why: the user wants one bigger cable section, so it takes the whole corner between the grip and the outer wall. This wall closes it before the trigger.
+  let bay_in = bay_x + t
+  sketch bay_end_plan on xy(t - 0.2 mm) { outline = rect(in_x + 0.4 mm - bay_x, t, center: [(in_x + 0.4 mm + bay_x) / 2, bay_end - t / 2]) }
+  bay_wall = extrude(bay_end_plan, fence_h)
+
+  // Two dips in the car's wall let fingertips hook under either end of the car. They sit where the transmitter leaves room for a hand.
+  let dip_z = t + 8 mm
+  let dip_left = [2 mm, fence_x - t / 2 - 1.5 mm]
+  let dip_right = [bay_in + 1 mm, bay_in + 21 mm]
+  sketch dip_plan on xz(0 mm - div_y + 1 mm) {
+    left_dip = rect(dip_left[1] - dip_left[0], 60 mm, center: [(dip_left[0] + dip_left[1]) / 2, dip_z + 30 mm], corner: 6 mm)
+    right_dip = rect(dip_right[1] - dip_right[0], 60 mm, center: [(dip_right[0] + dip_right[1]) / 2, dip_z + 30 mm], corner: 6 mm)
+    outline = left_dip + right_dip
+  }
+  finger_dips = cut(dip_plan, depth: t + 2 mm)
+
+  // why: a plain round pad for one magnet, just tall enough to hold it. The cam holder sits on its flat top.
+  // It sits in the space on the hinge side of the grip, where the user marked it, midway between the wall and the fence.
+  param cam_back = 46 mm in 32..50 mm "Camera magnet to the car's wall"
+  let dock_y = div_y + t + cam_back
+  let dock_x = (fence_x - t / 2 + tx.grip_lean * 0.85 * (dock_y - 6 mm - div_y) / (tx_y + 62 mm - div_y)) / 2
+  let dock_top = magnet.magnet_h + 0.7 mm
+  sketch pad_plan on xy(t / 2) { outline = circle(d: magnet.magnet_d + 7 mm, center: [dock_x, dock_y]) }
+  magnet_pad = extrude(pad_plan, dock_top - t / 2)
+
+  // why: the user wants the magnet pressed in from inside the case, with the underside closed.
+  // The disc sits just below the pad's top, so the holder rests on the pad. The holder's magnet pulls it outward, so a drop of glue under it is wise.
+  let magnet_sunk = 0.15 mm
+  let magnet_z = dock_top - magnet_sunk - magnet.magnet_h
+  sketch pocket_plan on xy(dock_top) {
+    bore = circle(d: magnet.magnet_d + 0.3 mm)
+    ridge = circle(d: 1 mm, center: [(magnet.magnet_d - grip) / 2 + 0.5 mm, 0])
+    outline = move(bore - spin(ridge, count: 6), by: [dock_x, dock_y])
+  }
+  pocket = cut(pocket_plan, depth: dock_top - magnet_z)
+  // A shallow step at the mouth starts the disc straight.
+  sketch mouth_plan on xy(dock_top) { outline = circle(d: magnet.magnet_d + 0.5 mm, center: [dock_x, dock_y]) }
+  mouth = cut(mouth_plan, depth: 0.4 mm)
+
+  // A lip on the band lines the lid up from inside.
+  let lid_in = t + rib - t
+  sketch lip_plan on xy(zs - 0.4 mm) { outline = box(lid_in - 0.3 mm) - box(lid_in - 1.7 mm) }
+  lip_ring = extrude(lip_plan, 2.4 mm)
+
+  // Hinge knuckles, with 45 degree undersides so that they print without supports.
+  let kr = 3.2 mm
+  let hinge_x = 0 mm - t - rib - 2 mm
+  let hinge_y = [66 mm, in_y - 66 mm]
+  let step_y = [0, hinge_y[1] - hinge_y[0], 0]
+  let knuckle = formula(ax, az, wall_x, is: circle(r: kr, center: [ax, az]) + polygon([[wall_x, az], [ax, az], [ax - kr * 0.7071, az - kr * 0.7071], [wall_x, az - kr * 1.4142 - abs(ax - wall_x)]]))
+  // Room in the band and lip for the lid's knuckle.
+  let hinge_slot = 14.8 mm
+  sketch hinge_room on xz(0 mm - hinge_y[0] + 7.4 mm) { outline = circle(r: kr + 0.4 mm, center: [hinge_x, zs]) + rect(5 mm, 4 mm, center: [0.7 mm - t - rib + 1 mm, zs + 2 mm]) }
+  hinge_gap = cut(hinge_room, depth: hinge_slot)
+  sketch lip_room on xz(0 mm - hinge_y[0] + 18 mm) { outline = rect(5 mm, 4 mm, center: [0 mm - t - rib + 1.7 mm, zs + 2 mm]) }
+  lip_gap = cut(lip_room, depth: 36 mm)
+  gaps_more = repeat(hinge_gap + lip_gap, count: 2, by: step_y)
+  sketch knuckle_a on xz(0 mm - hinge_y[0] + 7.4 mm) { outline = knuckle(hinge_x, zs, 0 mm - t / 2) }
+  hinge_a = extrude(knuckle_a, 10 mm)
+  sketch knuckle_b on xz(0 mm - hinge_y[0] - 17.4 mm) { outline = knuckle(hinge_x, zs, 0 mm - t / 2) }
+  hinge_b = extrude(knuckle_b, 10 mm)
+  hinge_more = repeat(hinge_a + hinge_b, count: 2, by: step_y)
+
+  // why: the axle is a piece of filament. It is free to turn in these holes. Their sloped tops end in a narrow flat, so they don't droop and the axle can't ride up into a point. The far end is closed, and the open end is flared, so that the filament's melted end locks in it.
+  let tear = formula(d, ax, az, s, is: circle(d: d, center: [ax, az]) + polygon([[ax - d * 0.35355, az + s * d * 0.35355], [ax - d * 0.2071 + 0.05 mm, az + s * (d / 2 + 0.05 mm)], [ax + d * 0.2071 - 0.05 mm, az + s * (d / 2 + 0.05 mm)], [ax + d * 0.35355, az + s * d * 0.35355], [ax, az]]))
+  sketch axle_plan on xz(0 mm - hinge_y[0] + 18 mm) { outline = tear(side_hole, hinge_x, zs, 1) }
+  axle_hole = cut(axle_plan, depth: 34.2 mm)
+  let flare = formula(ax, az, r, is: circle(r: r, center: [ax, az]))
+  sketch flare_out on xz(0 mm - hinge_y[0] + 17.5 mm) { outline = flare(hinge_x, zs, side_hole / 2 + 0.7 mm) }
+  sketch flare_in on xz(0 mm - hinge_y[0] + 16.6 mm) { outline = flare(hinge_x, zs, side_hole / 2 - 0.1 mm) }
+  axle_flare = cut(loft: [flare_out, flare_in])
+  axle_more = repeat(axle_hole + axle_flare, count: 2, by: step_y)
+
+  // The latch axles go in from the middle of the case, where there is room, and stop at a closed end.
+  let latch_reach = latch_w / 2 + 0.4 mm + lug_w
+  sketch latch_axle_a on xz(0 mm - latch_y[0] + latch_reach - 0.7 mm) { outline = tear(side_hole, pivot_x, pivot_z, 1) }
+  latch_hole_a = cut(latch_axle_a, depth: 2 * latch_reach - 0.6 mm)
+  sketch latch_axle_b on xz(0 mm - latch_y[1] + latch_reach + 0.1 mm) { outline = tear(side_hole, pivot_x, pivot_z, 1) }
+  latch_hole_b = cut(latch_axle_b, depth: 2 * latch_reach - 0.6 mm)
+
+  sketch flare_a_out on xz(0 mm - latch_y[0] - latch_reach - 0.1 mm) { outline = flare(pivot_x, pivot_z, side_hole / 2 + 0.7 mm) }
+  sketch flare_a_in on xz(0 mm - latch_y[0] - latch_reach + 0.8 mm) { outline = flare(pivot_x, pivot_z, side_hole / 2 - 0.1 mm) }
+  latch_flare_a = cut(loft: [flare_a_out, flare_a_in])
+  sketch flare_b_out on xz(0 mm - latch_y[1] + latch_reach + 0.1 mm) { outline = flare(pivot_x, pivot_z, side_hole / 2 + 0.7 mm) }
+  sketch flare_b_in on xz(0 mm - latch_y[1] + latch_reach - 0.8 mm) { outline = flare(pivot_x, pivot_z, side_hole / 2 - 0.1 mm) }
+  latch_flare_b = cut(loft: [flare_b_out, flare_b_in])
+
+  frame print_bed = place(block.bottom, at: [0, 0])
+  frame hinge = place(origin: [hinge_x, 0, zs], z: [0, -1, 0], x: [1, 0, 0])
+  frame car_seat = place(origin: [(in_x - car.car_l) / 2, div_y / 2, t], z: [0, 0, 1], x: [1, 0, 0])
+  frame tx_seat = place(origin: [tx_x, tx_y, t], z: [0, 0, 1], x: [1, 0, 0])
+  // The tied cable lies flat.
+  frame cable_seat = place(origin: [(bay_in + in_x - cable.cable_w) / 2, div_y + t + 2 mm, t + cable.cable_t / 2 + 0.1 mm], z: [1, 0, 0], x: [0, 1, 0])
+  // The holder turns its back to the car, so the lens faces along the case.
+  frame dock_seat = place(origin: [dock_x, dock_y, dock_top], z: [0, 0, 1], x: [1, 0, 0])
+  frame dock_magnet = place(origin: [dock_x, dock_y, magnet_z], z: [0, 0, 1], x: [1, 0, 0])
+  frame axle_a = place(origin: [hinge_x, hinge_y[0] - 17.2 mm, zs], z: [0, 1, 0], x: [1, 0, 0])
+  frame axle_b = place(origin: [hinge_x, hinge_y[1] - 17.2 mm, zs], z: [0, 1, 0], x: [1, 0, 0])
+  frame latch_a = place(origin: [pivot_x, latch_y[0], pivot_z], z: [0, -1, 0], x: [1, 0, 0])
+  frame latch_b = place(origin: [pivot_x, latch_y[1], pivot_z], z: [0, -1, 0], x: [1, 0, 0])
+  frame latch_axle_in_a = place(origin: [pivot_x, latch_y[0] - latch_reach + 0.75 mm, pivot_z], z: [0, 1, 0], x: [1, 0, 0])
+  frame latch_axle_in_b = place(origin: [pivot_x, latch_y[1] + latch_reach - 0.75 mm, pivot_z], z: [0, -1, 0], x: [1, 0, 0])
+}

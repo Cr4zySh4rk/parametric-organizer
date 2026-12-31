@@ -1,0 +1,39 @@
+partdown 3
+part "Latch hook" {
+  use base = part("base.part")
+  use lid = part("lid.part")
+  use lever = part("lever.part")
+  material "ABS"
+  color "#d8322a"
+  made by print(walls: 4, infill: 100, supports: false)
+  or made by print(walls: 4, infill: 100, supports: false), material "PETG"
+
+  param thick = 3 mm in 1.6..3 mm "Hook thickness, thicker clamps harder"
+  param squeeze = 0.4 mm in 0..1 mm "How far it stretches when shut"
+  param dots: count = 1 in 1..3 "Dots that mark the size"
+
+  // Drawn closed, about its axle on the lever. x points away from the case.
+  let rim = lever.past - base.pivot_out
+  let up = lid.catch_z - base.pivot_z + lever.throw - squeeze
+  // The lip stops just short of the groove's back wall.
+  let lip = lid.groove - 0.4 mm
+  let bow = lever.past + 1.3 mm + thick / 2
+  let run = rim + 0.5 mm + thick / 2
+  let axle_up = lever.throw
+  sketch side on xz(0 mm - lid.hook_w / 2) {
+    eye = circle(r: 2.4 mm)
+    // why: it bows out around the case's axle, and that bow is also the spring.
+    bar = stroke([[0, 0], [bow, axle_up - 1 mm], [bow, axle_up + 1.2 mm], [run, axle_up + 4.3 mm], [run, up + 0.6 mm]], width: thick)
+    tip = polygon([[run + thick / 2, up - 1 mm], [run + thick / 2, up + 1.8 mm], [run + thick / 2 - 1.2 mm, up + 3 mm], [rim - lip + 1 mm, up + 3 mm], [rim - lip, up + 2 mm], [rim - lip, up - 0.16 * lip], [rim, up], [run - thick / 2, up - 0.3 mm], [run, up - 1 mm]])
+    outline = eye + bar + tip
+  }
+  body = extrude(side, lid.hook_w)
+  axle_hole = hole(body.front, at: [0, 0], d: base.up_hole)
+  let dot_at = [[0, up - 4 mm], [0, up - 4 mm - 3 mm * min(1, dots - 1)], [0, up - 4 mm - 3 mm * (dots - 1)]]
+  sketch dot_plan on yz(run + thick / 2) { outline = repeat(circle(d: 1.6 mm), at: dot_at) }
+  dot_marks = cut(dot_plan, depth: 0.6 mm)
+
+  // Printed standing on its side, so the layers run around the hook instead of across it.
+  frame print_bed = place(body.front, at: [0, 0])
+  frame pin = place(origin: [0, 0, 0], z: [0, -1, 0], x: [1, 0, 0])
+}

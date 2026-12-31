@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { makeKernel } from '../src/core/kernel.js';
+import { normalize, resolve, GF } from '../src/core/params.js';
+import { buildCase, caseInfo, shell, shellDims } from '../src/core/case.js';
+import { feet } from '../src/core/gridfinity.js';
+import { makeText } from '../src/core/text.js';
+
+/** A binary or text STL as a solid. */
+function readStl(k, path) {
+  const b = fs.readFileSync(path), verts = [], tris = [], ids = new Map();
+  const vid = (x, y, z) => { const key = `${x},${y},${z}`; let i = ids.get(key); if (i === undefined) { i = verts.length / 3; verts.push(x, y, z); ids.set(key, i); } return i; };
+  if (b.subarray(0, 5).toString() === 'solid' && b.includes('facet')) {
+    for (const m of b.toString().matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)) tris.push(vid(+m[1], +m[2], +m[3]));
+  } else for (let t = 0; t < b.readUInt32LE(80); t++) for (let j = 0; j < 3; j++) { const o = 96 + t * 50 + j * 12; tris.push(vid(b.readFloatLE(o), b.readFloatLE(o + 4), b.readFloatLE(o + 8))); }
+  return new k.Manifold(new k.M.Mesh({ numProp: 3, vertProperties: new Float32Array(verts), triVerts: new Uint32Array(tris) }));
+}
+
+test('the reference sizes give the reference parts', async (t) => {
+  const k = await makeKernel();
+  const mine = shell(k, shellDims({ inX: 120.6, inY: 214.6, height: 79.5, lidH: 20, roundR: 10 }));
+  // the base without the reference's car, transmitter and camera fittings: the inside above the floor, and the magnet pocket
+  const fittings = k.up(k.rrect(120.6, 214.6, 8.4, 60.3, 107.3), 100, 1.4).add(k.Manifold.cylinder(2, 7, 7, 48).translate([12.5, 100.8, 0.4]));
+  for (const [name, file, mask] of [['base', 'base', fittings], ['lid', 'lid'], ['lever', 'lever_a'], ['hook', 'hook_a']]) {
+    let a = mine[name], b = readStl(k, new URL(`../ref/stl/${file}.stl`, import.meta.url));
+    if (mask) { a = a.subtract(mask); b = b.subtract(mask); }
+    const diff = a.subtract(b).volume() + b.subtract(a).volume(), dv = Math.abs(a.volume() - b.volume());
+    t.diagnostic(`${name}: ${b.volume().toFixed(0)} mm3, volume off ${(100 * dv / b.volume()).toFixed(3)} %, difference ${(100 * diff / b.volume()).toFixed(3)} %`);
+    assert.ok(dv < 0.005 * b.volume() && diff < 0.005 * b.volume(), name);
+  }
+});
+
+const organizer = (l, w, h, more = {}) => ({ size: { l, w, h, ...more } });
+const gridfinity = (cols, rows, units = 4) => ({ mode: 'gridfinity', grid: { cols, rows, units } });
+const CASES = {
+  '60x40x15': organizer(60, 40, 15), '100x70x23': organizer(100, 70, 23), '160x110x40': organizer(160, 110, 40),
+  '170x60x70': organizer(170, 60, 70), '250x180x60': organizer(250, 180, 60), '290x200x40': organizer(290, 200, 40),
+  'smallest': organizer(40, 30, 12, { corner: 10 }), 'sharp corners': organizer(120, 80, 30, { corner: 1 }),
+  'gridfinity 1x1': gridfinity(1, 1), 'gridfinity 3x2': gridfinity(3, 2), 'gridfinity 4x4': gridfinity(4, 4), 'gridfinity 6x6x14': gridfinity(6, 6, 14),
+};
+
+/** What goes in the case, `slim` mm narrower on each side: the tray with its bottom bevel, or the bins. Sharp top edges. */
+function contentSolid(k, p, c, slim = 0) {
+  if (p.mode !== 'gridfinity') {
+    const at = (inset, z) => [k.rrect(c.l - 2 * (slim + inset), c.w - 2 * (slim + inset), Math.max(0, c.corner - inset)), z];
+    return k.stack([at(1.5, 0), at(0, 1.5), at(0, c.h)]);
+  }
+  return k.union(c.bins.map(({ unit: u, x, y }) => feet(k, u.cw, u.rh).add(k.up(k.rrect(u.cw * GF.pitch - 2 * (GF.gap + slim), u.rh * GF.pitch - 2 * (GF.gap + slim), GF.r), c.h - GF.foot, GF.foot)).translate([x, y, 0])));
+}
+
+/** Turns a solid by `deg` about a joint's axis, which runs along X. */
+const swing = (solid, joint, deg) => solid.translate(joint.origin.map((v) => -v)).rotate([deg * joint.axis[0], 0, 0]).translate(joint.origin);
+const overlap = (a, b) => a.intersect(b).volume();
+
+for (const [name, raw] of Object.entries(CASES)) {
+  test(`case for ${name}`, async (t) => {
+    const k = await makeKernel(), p = normalize(raw), c = resolve(p), info = caseInfo(p, c);
+    const start = performance.now(), parts = buildCase(k, p, c, null);
+    const bodies = parts.map((q) => q.bodies[0].solid);
+    bodies.forEach((s) => s.volume());                         // Manifold works lazily
+    const ms = performance.now() - start;
+    assert.ok(ms < 3000, `built in ${ms.toFixed(0)} ms`);
+    for (const part of parts) {
+      for (const { solid } of part.bodies) {
+        assert.equal(solid.status(), 'NoError', part.id);
+        assert.equal(solid.decompose().length, 1, `${part.id} is in one piece`);
+      }
+      const m = part.toBed, mesh = k.mesh(part.bodies[0].solid).vertices;
+      let low = Infinity;
+      for (let i = 0; i < mesh.length; i += 3) low = Math.min(low, m[2] * mesh[i] + m[6] * mesh[i + 1] + m[10] * mesh[i + 2] + m[14]);
+      assert.ok(Math.abs(low) < 0.001, `${part.id} stands on the bed: ${low}`);
+    }
+
+    const of = (kind) => parts.filter((q) => q.kind === kind).map((q) => q.bodies[0].solid);
+    const [base] = of('caseBase'), [lid] = of('caseLid'), levers = of('lever'), hooks = of('hook'), content = contentSolid(k, p, c);
+    assert.equal(levers.length, info.latches);
+
+    // shut: the parts only touch where the reference squeezes (each hook on the lid)
+    assert.ok(overlap(base, lid) < 0.01, `base and lid ${overlap(base, lid)}`);
+    for (const [i, hook] of hooks.entries()) {
+      const squeeze = overlap(hook, lid);
+      assert.ok(squeeze > 1 && squeeze < 25, `hook on lid ${squeeze}`);
+      for (const [what, a, b] of [['hook and base', hook, base], ['hook and lever', hook, levers[i]], ['lever and base', levers[i], base], ['lever and lid', levers[i], lid]])
+        assert.ok(overlap(a, b) < 0.5, `${what} ${overlap(a, b)}`);
+    }
+
+    // snug: the ribs bite, by less than 0.15
+    const bite = overlap(base, content);
+    assert.ok(bite > 0.05, `crush ribs reach the content: ${bite}`);
+    assert.ok(overlap(base, contentSolid(k, p, c, 0.15)) < 0.001, 'nothing but the ribs touches, and no deeper than 0.15');
+    assert.equal(overlap(lid, content) < 0.001, true, 'the lid clears the content');
+    const above = k.box(-c.l / 4 - 0.5, -2, c.h, -c.l / 4 + 0.5, 2, c.h + 0.3);
+    assert.ok(overlap(lid, above) > 0.1, 'a hold-down rib ends just above the content');
+
+    // enclosed, and enough of it stands above the base's rim to lift it out
+    const joint = parts[1].joint, rim = joint.origin[2], box = lid.boundingBox(), inside = content.boundingBox(), floor = base.boundingBox();
+    assert.ok(c.h - rim >= 8 - 1e-6, `stands ${c.h - rim} above the rim`);
+    assert.ok(box.max[2] >= c.h + 1.6 && floor.min[2] <= -1.6 + 1e-6);
+    for (const i of [0, 1]) assert.ok(box.min[i] < inside.min[i] - 1.6 && box.max[i] > inside.max[i] + 1.6);
+
+    // the lid swings open over the content
+    const fixed = base.add(content.subtract(base));
+    let worst = 0;
+    for (let deg = 0; deg <= 105; deg += 5) worst = Math.max(worst, overlap(swing(lid, joint, deg), fixed));
+    assert.ok(worst < 0.01, `the swinging lid hits by ${worst} mm3`);
+
+    t.diagnostic(`${ms.toFixed(0)} ms, outside ${info.outer.l.toFixed(1)} x ${info.outer.w.toFixed(1)} x ${info.outer.h.toFixed(1)}, ${info.latches} latch(es), floor rise ${info.floorRise.toFixed(1)}, rib bite ${bite.toFixed(1)} mm3, hook squeeze ${overlap(hooks[0], lid).toFixed(1)} mm3, swing ${worst.toFixed(3)} mm3`);
+  });
+}
+
+test('a title goes into the lid and reads from the front', async (t) => {
+  const fonts = { 'DejaVu Sans': {} };
+  for (const [key, file] of [['regular', 'DejaVuSans.ttf'], ['bold', 'DejaVuSans-Bold.ttf']]) {
+    const path = `/usr/share/fonts/truetype/dejavu/${file}`;
+    if (!fs.existsSync(path)) return t.skip('DejaVu fonts are not installed');
+    const b = fs.readFileSync(path);
+    fonts['DejaVu Sans'][key] = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+  }
+  const k = await makeKernel();
+  for (const style of ['embedded', 'embossed', 'engraved']) {
+    const p = normalize({ case: { title: 'TOOLS' }, text: { style } }), c = resolve(p);
+    const lid = buildCase(k, p, c, makeText(k, fonts))[1], [body, title] = lid.bodies;
+    assert.equal(body.solid.decompose().length, 1, style);
+    assert.equal(title.slot, 'text');
+    assert.ok(overlap(body.solid, title.solid) < 0.001, style);
+    const b = title.solid.boundingBox();
+    assert.ok(b.max[0] - b.min[0] > b.max[1] - b.min[1], 'runs along X');
+    assert.ok(b.max[2] <= body.solid.boundingBox().max[2] + 1e-6, 'nothing stands above the face');
+  }
+});

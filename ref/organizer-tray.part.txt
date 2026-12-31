@@ -1,0 +1,126 @@
+partdown 3
+part "Tray" {
+  material "PLA"
+  color "#dcd8cf"
+  made by print(walls: 3, infill: 20, supports: false)
+  or made by print(walls: 3, infill: 20, supports: false), material "PETG"
+
+  // why: the inside of the box, with 4.3 mm of the height up in its clear lid.
+  param box_l = 100 mm in 85..110 mm "Box inside length"
+  param box_w = 69.6 mm in 60..80 mm "Box inside width"
+  param box_h = 23.3 mm in 14..30 mm "Box inside height, lid shut"
+  // rough: corner radius read from the photo. The corner test print checks it.
+  param box_r = 8 mm in 4..12 mm "Box inside corner radius"
+  param gap = 0.4 mm in 0.2..1.5 mm "Gap to the box, all round"
+  param base_bevel = 1.5 mm in 0.5..1.5 mm "Bevel at the box floor"
+  param wall_x = 1.6 mm in 1.6..2.4 mm "Walls that hold the hinges"
+  param wall_y = 1.2 mm in 1.2..2.4 mm "Walls between rows"
+  param floor_t = 0.8 mm in 0.8..2 mm "Floor thickness"
+
+  let length = box_l - 2 * gap
+  let width = box_w - 2 * gap
+  let height = box_h - gap
+  let outer_r = box_r - gap
+  let bin_l = (length - 6 * wall_x) / 5
+  let bin_w = (width - 5 * wall_y) / 4
+  let px = bin_l + wall_x
+  let py = bin_w + wall_y
+  let inner_r = outer_r - (wall_x + wall_y) / 2
+  // The hinge line is this far under the rim, and this far in from the wall behind it.
+  let drop = 2 mm
+  let back = 2.3 mm
+  let hz = height - drop
+  let hx = bin_l / 2
+  // Hinge line of each row, front to back.
+  // why: the back row hinges on its front edge, since a hinge does not fit the box's round corners.
+  let hy = [-py - wall_y / 2 - back, -wall_y / 2 - back, py - wall_y / 2 - back, py + wall_y / 2 + back]
+  // The wall face at each row's opening edge.
+  let fy = [-2 * py + wall_y / 2, -py + wall_y / 2, wall_y / 2, 2 * py - wall_y / 2]
+
+  // The outside follows the box, less the gap.
+  sketch plan on xy { outline = rect(length, width, corner: outer_r) }
+  body = extrude(plan, height)
+  // Clears the rounded inside corner at the box's floor.
+  floor_bevel = chamfer(edges(body.bottom, body.sides), base_bevel)
+  // Clears the rounded inside edge of the box's lid as it swings shut.
+  rim_bevel = chamfer(edges(body.top, body.sides), 0.7 mm)
+
+  // Twenty bins, five across and four deep.
+  sketch bins_plan on body.top {
+    all_bins = repeat(rect(bin_l, bin_w), at: grid(center: [0, 0], count: [5, 4], step: [px, py]))
+    inside = rect(length - 2 * wall_x, width - 2 * wall_y, corner: inner_r)
+    openings = all_bins & inside
+  }
+  bins = cut(bins_plan, depth: height - floor_t)
+  // Sloped floor edges, so small nuts slide out.
+  scoop = chamfer(edges(bins.floor), 1.2 mm)
+
+  // Small ledges that stop each lid level with the rim.
+  let ledge = formula(y, s, is: polygon([[y - s * 0.3 mm, hz + 0.15 mm], [y + s * 0.9 mm, hz + 0.15 mm], [y + s * 0.9 mm, hz - 0.3 mm], [y, hz - 1.3 mm], [y - s * 0.3 mm, hz - 1.3 mm]]))
+  sketch ledge_plan on yz { ledges = ledge(fy[0], 1) + ledge(fy[1], 1) + ledge(fy[2], 1) + ledge(fy[3], -1) }
+  ledges = extrude(ledge_plan, 7 mm, both: true)
+  ledges_right = repeat(ledges, count: 3, by: [px, 0, 0])
+  ledges_left = repeat(ledges, count: 3, by: [-px, 0, 0])
+
+  // The hinge pins of two neighbours share each hole.
+  sketch hinge_plan on yz {
+    line_1 = circle(d: 2.1 mm, center: [hy[0], hz])
+    line_2 = circle(d: 2.1 mm, center: [hy[1], hz])
+    line_3 = circle(d: 2.1 mm, center: [hy[2], hz])
+    line_4 = circle(d: 2.1 mm, center: [hy[3], hz])
+  }
+  hinge_holes = cut(hinge_plan)
+
+  // Bevels behind the hinges, so an open lid leans back and stays up.
+  let bevel = formula(y, s, w, is: polygon([[y - s * 0.1 mm, height - 1 mm], [y, height - 1 mm], [y + s * w, height], [y + s * w, height + 0.1 mm], [y - s * 0.1 mm, height + 0.1 mm]]))
+  sketch lean_plan on yz { bevels = bevel(-py - wall_y / 2, 1, 0.5 mm) + bevel(-wall_y / 2, 1, 0.5 mm) + bevel(py - wall_y / 2, 1, 0.4 mm) + bevel(py + wall_y / 2, -1, 0.4 mm) }
+  lean = cut(lean_plan, depth: bin_l, both: true)
+  lean_right = repeat(lean, count: 3, by: [px, 0, 0])
+  lean_left = repeat(lean, count: 3, by: [-px, 0, 0])
+
+  // Notches, deep enough to get a fingernail well under each lid's tab.
+  sketch nail_plan on body.top {
+    front_three = repeat(rect(9 mm, wall_y + 1.6 mm), at: grid(center: [0, -py], count: [5, 3], step: [px, py]))
+    back_row = repeat(rect(9 mm, wall_y + 1.6 mm), at: row(from: [-2 * px, 2 * py], to: [2 * px, 2 * py], count: 5))
+    notches = front_three + back_row
+  }
+  nail_notches = cut(nail_plan, depth: 2.4 mm)
+
+  // Grooves that the lids' side bumps click into. The round corners have none.
+  // why: a little lower than the bump, so the shut lid is pulled down and does not rattle.
+  let cz = height - 1.18 mm
+  let vee = formula(x, s, is: polygon([[x, cz + 0.7 mm], [x + s * hx, cz + 0.7 mm], [x + s * (hx + 0.55 mm), cz + 0.2 mm], [x + s * (hx + 0.55 mm), cz - 0.2 mm], [x + s * hx, cz - 0.7 mm], [x, cz - 0.7 mm]]))
+  let full_row = formula(is: vee(-2 * px, 1) + vee(-2 * px, -1) + vee(-px, 1) + vee(-px, -1) + vee(0, 1) + vee(0, -1) + vee(px, 1) + vee(px, -1) + vee(2 * px, 1) + vee(2 * px, -1))
+  let end_row = formula(is: vee(-2 * px, 1) + vee(-px, 1) + vee(-px, -1) + vee(0, 1) + vee(0, -1) + vee(px, 1) + vee(px, -1) + vee(2 * px, -1))
+  sketch click_1 on xz(-fy[0] - 2 mm) { grooves = end_row() }
+  sketch click_2 on xz(-fy[1] - 2 mm) { grooves = full_row() }
+  sketch click_3 on xz(-fy[2] - 2 mm) { grooves = full_row() }
+  sketch click_4 on xz(-fy[3] + 2 mm) { grooves = end_row() }
+  clicks_1 = cut(click_1, depth: 3 mm, both: true)
+  clicks_2 = cut(click_2, depth: 3 mm, both: true)
+  clicks_3 = cut(click_3, depth: 3 mm, both: true)
+  clicks_4 = cut(click_4, depth: 3 mm, both: true)
+
+  frame print_bed = place(body.bottom, at: [0, 0])
+  // One hinge for each lid: rows a to d from the front, 1 to 5 from the left.
+  frame hinge_a1 = place(origin: [-2 * px, hy[0], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_a2 = place(origin: [-1 * px, hy[0], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_a3 = place(origin: [0 * px, hy[0], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_a4 = place(origin: [1 * px, hy[0], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_a5 = place(origin: [2 * px, hy[0], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_b1 = place(origin: [-2 * px, hy[1], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_b2 = place(origin: [-1 * px, hy[1], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_b3 = place(origin: [0 * px, hy[1], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_b4 = place(origin: [1 * px, hy[1], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_b5 = place(origin: [2 * px, hy[1], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_c1 = place(origin: [-2 * px, hy[2], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_c2 = place(origin: [-1 * px, hy[2], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_c3 = place(origin: [0 * px, hy[2], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_c4 = place(origin: [1 * px, hy[2], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_c5 = place(origin: [2 * px, hy[2], hz], z: [-1, 0, 0], x: [0, 0, 1])
+  frame hinge_d1 = place(origin: [-2 * px, hy[3], hz], z: [1, 0, 0], x: [0, 0, 1])
+  frame hinge_d2 = place(origin: [-1 * px, hy[3], hz], z: [1, 0, 0], x: [0, 0, 1])
+  frame hinge_d3 = place(origin: [0 * px, hy[3], hz], z: [1, 0, 0], x: [0, 0, 1])
+  frame hinge_d4 = place(origin: [1 * px, hy[3], hz], z: [1, 0, 0], x: [0, 0, 1])
+  frame hinge_d5 = place(origin: [2 * px, hy[3], hz], z: [1, 0, 0], x: [0, 0, 1])
+}
