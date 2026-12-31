@@ -7,13 +7,22 @@ import { platePockets } from './gridfinity.js';
 const T = 1.6, RIB = 2.8, SLOPE = 8, KR = 3.2, RIB_W = 9, S2 = Math.SQRT2;
 const HOLE = 2.12, UP_HOLE = 2.15;                          // filament holes: lying down, standing up
 const HINGE_HALF = 17.4, HINGE_ROOM = 18, LATCH_HALF = 19.4; // half lengths along the long side
-const LATCH_W = 28, LUG_W = 5, PIVOT_OUT = 0.9, REACH = 23, THROW = 4.3, PAST = 1;
-const HOOK_W = 16, GROOVE = 4, CATCH = 6.5, HOOK_T = 3, SQUEEZE = 0.4;
-const MIN_ZS = 13.5 + REACH + 0.5;                          // the closed lever ends 0.5 above the table
+const LATCH_W = 28, LUG_W = 5, PIVOT_OUT = 0.9, THROW = 4.3, PAST = 1;
+const HOOK_W = 16, GROOVE = 4, CATCH = 6.5, HOOK_T = 3;
+const FULL_ZS = 37, MIN_ZS = 15.8;                          // base heights for the reference's latch and for the smallest one
+const LOW_LID = 14, GRIP = 8, LOW_GRIP = 6;
 const LID_GAP = 0.15, CRUSH = 0.12, CRUSH_R = 1, PIN_X = -T - RIB - 2;
 const SEG = 64;
 
 // ---- sizes ----
+
+/** The latch for a base this high: the reference's from FULL_ZS up, below that a shorter one. `drop` is from the rim down to the
+ * lever's pivot, `reach` from there to the lever's end, 0.5 above the table. The hook moves the same way in all of them. */
+export function latchSize(zs) {
+  const drop = zs >= FULL_ZS ? 13.5 : 5 + 8.5 * Math.max(0, (zs - 20.5) / (FULL_ZS - 20.5)), reach = Math.min(23, zs - 0.5 - drop);
+  // a short lever has less leverage, so its hook pulls less tightly
+  return { drop, reach, squeeze: 0.4 * Math.min(1, Math.max(0.65, reach / 16)) };
+}
 
 /** Where hinges, latches and outer ribs sit for a case of this inside size. The reference's own sizes give the reference. */
 export function shellDims({ inX, inY, height, lidH = 20, roundR = 10 }) {
@@ -36,7 +45,7 @@ export function shellDims({ inX, inY, height, lidH = 20, roundR = 10 }) {
 
 /** Everything the case needs to know about its size, shared by buildCase and caseInfo. */
 function layout(p, content) {
-  const gf = p.mode === 'gridfinity', c = p.case.play, h = content.h, lidH = p.case.lidH, long = content.l + 2 * c;
+  const gf = p.mode === 'gridfinity', c0 = p.case, c = c0.play, h = content.h, long = content.l + 2 * c;
   // round corners follow the content, never under 6, which the lid's wide bevel needs; a short side takes less, so that the latch and hinge still sit on flat wall
   const roundR = Math.max(6, Math.min(22.5, content.corner + c + T, (long + 2 * T - 31) / 2));
   const inR = Math.min(roundR - T, content.corner + c);
@@ -46,8 +55,13 @@ function layout(p, content) {
   // lid's flat underside, which stops just above it, leaves the lid no thicker than it must be. `slack` is how far inside
   // the bevel has come at that height, measured from the reference's inner wall; a sharp content meets its round corners sooner.
   const slack = Math.max(0.3 - c - extra, (0.2929 * (roundR - T - content.corner) - c - extra + 0.2) / 0.7071);
-  const grip = Math.max(8, Math.min(lidH - SLOPE - (S2 - 1) * T + RIB - slack, h - 8));
-  const zs = Math.max(MIN_ZS, T + h - grip), rise = zs + grip - h - T;
+  const over = SLOPE + (S2 - 1) * T - RIB + slack;          // what the lid needs above the content's top
+  const most = Math.max(GRIP, Math.min(c0.lidH - over, h - 8));
+  // The case is as high as the content needs. A low one gives the base as much of that as it can, for the latch, and gets a
+  // lower lid and a smaller latch; only under MIN_ZS does the content have to be raised.
+  const want = T + h - most;
+  const grip = want >= FULL_ZS ? most : T + h - GRIP >= MIN_ZS ? Math.min(most, Math.max(GRIP, T + h - FULL_ZS)) : Math.max(LOW_GRIP, T + h - MIN_ZS);
+  const zs = Math.max(MIN_ZS, T + h - grip), rise = zs + grip - h - T, lidH = Math.min(c0.lidH, Math.max(LOW_LID, grip + over));
   // The lid's latch backing reaches 1.6 inside the wall and would catch the content's top corner as it swings,
   // so the case is that much deeper on the latch side and the base wall is thickened to suit.
   const far = content.w + c + extra - PIN_X;                // hinge axis to the content's far edge
@@ -59,7 +73,8 @@ function layout(p, content) {
 export function caseInfo(p, content) {
   const d = layout(p, content), n = d.latchYs.length;
   const notes = [];
-  if (d.rise > 0.05) notes.push(`The organizer stands ${d.rise.toFixed(1)} mm above the case floor on ${d.rise > 4 ? 'support ribs' : 'a raised floor'}, so that the latches fit below it.`);
+  if (d.rise > 0.05) notes.push(`The organizer stands ${d.rise.toFixed(1)} mm above the case floor on ${d.rise > 4 ? 'support ribs' : 'a raised floor'}, so that the latch fits below it.`);
+  if (d.lidH < p.case.lidH - 0.5) notes.push(`The lid is ${d.lidH.toFixed(0)} mm high: this ${d.gf ? 'set' : 'organizer'} needs no more.`);
   if (n === 1) notes.push('The case is short, so it has one latch and one hinge.');
   return {
     outer: { l: d.inY + 2 * (T + RIB), w: d.inX + T + RIB + PIVOT_OUT + 4.3 - (PIN_X - KR), h: d.height },
@@ -109,7 +124,7 @@ export function shell(k, d) {
     for (const y of ribYs) for (const [a, b] of [[-o, -off], [inX + off, inX + o]]) list.push(bevelled(a, b, y - RIB_W / 2, y + RIB_W / 2, c, z0, z1));
     return all(list);
   };
-  const sideX = inX + T, rimX = sideX + RIB, pivotX = rimX + PIVOT_OUT, pivotZ = zs - 13.5;
+  const sideX = inX + T, rimX = sideX + RIB, pivotX = rimX + PIVOT_OUT, latch = latchSize(zs), pivotZ = zs - latch.drop;
 
   // base: block with a bevelled foot, hollowed; rim band; ribs; lugs; lip
   const inFoot = 2.4 - T + T * S2;                          // the hollow's own bevel, one wall in from the outer one
@@ -118,10 +133,13 @@ export function shell(k, d) {
   const rim = k.stack([[rr(T + 0.3), zs - 9], [rr(T + RIB), zs - 9 + RIB - 0.3], [rr(T + RIB), zs]]).subtract(k.up(rr(T / 2), 12, zs - 10));
   const ribs = tabs(T / 2, 1.2, 0, zs - 1);
   const lugSide = k.poly([[sideX - 0.8, 2.4], [sideX + 0.6, 0], [rimX - 1.2, 0], [rimX, 1.2], [rimX, pivotZ - 4.8 - PIVOT_OUT],
-    [pivotX + 2.4, pivotZ - 2.4], [pivotX + 2.4, pivotZ + 2.4], [rimX - 0.2, pivotZ + 5.7], [rimX - 0.2, zs - 5], [sideX - 0.8, zs - 5]]);
+    [pivotX + 2.4, pivotZ - 2.4], [pivotX + 2.4, pivotZ + 2.4], [rimX - 0.2, pivotZ + 5.7], [rimX - 0.2, zs - 5], [sideX - 0.8, zs - 5]]).intersect(k.rect(40, zs - 0.3, rimX, (zs - 0.3) / 2));
   const lugs = all(latchYs.flatMap((y) => [k.alongY(lugSide, y - LATCH_HALF, y - LATCH_W / 2 - 0.4), k.alongY(lugSide, y + LATCH_W / 2 + 0.4, y + LATCH_HALF)]));
   const lip = k.up(rr(RIB - 0.3).subtract(rr(RIB - 1.7)), 2.4, zs - 0.4);
-  base = all([base, rim, ribs, lugs, lip]);
+  // a low base has the lever in front of its rim band, which makes room for it under a 45 degree ceiling
+  const bay = k.poly([[sideX, -1], [rimX + 1, -1], [rimX + 1, pivotZ + 5.6], [sideX, pivotZ + 0.9]]);
+  const bays = all(latchYs.map((y) => k.alongY(bay, y - LATCH_W / 2 - 0.4, y + LATCH_W / 2 + 0.4)));
+  base = all([base, rim.subtract(bays), ribs, lugs, lip]);
   for (const y of hingeYs) {
     base = base.subtract(k.alongY(k.circle(2 * KR + 0.8, PIN_X, zs, SEG).add(k.rect(5, 4, -2.7, zs + 2)), y - 7.4, y + 7.4))
       .subtract(box(-5.2, y - 18, zs, -0.2, y + 18, zs + 4));
@@ -149,7 +167,7 @@ export function shell(k, d) {
   let lid = block.add(blocks).subtract(d.flat ? hollow.trimByPlane([0, 0, -1], -d.flat) : hollow);
   const backX = rimX - GROOVE - 2, catchZ = zs + CATCH;
   for (const y of hingeYs) {
-    lid = lid.add(box(PIN_X + 2.5, y - 17.5, zs, PIN_X + 5.5, y + 17.5, zs + 8))
+    lid = lid.add(box(PIN_X + 2.5, y - 17.5, zs, PIN_X + 5.5, y + 17.5, zs + Math.min(8, height - SLOPE - zs)))
       .subtract(k.alongY(k.circle(2 * KR + 0.8, PIN_X, zs, SEG), y - HINGE_ROOM, y + HINGE_ROOM))
       .add(k.alongY(knuckle(k, PIN_X, zs, -T - RIB + 1, 1), y - 7.15, y + 7.15))
       .subtract(k.alongY(tear(k, HOLE, PIN_X, zs, -1), y - 8, y + 8));
@@ -160,14 +178,14 @@ export function shell(k, d) {
   for (const y of latchYs) lid = lid.add(k.alongY(backing, y - HOOK_W / 2 - 3.5, y + HOOK_W / 2 + 3.5));
   for (const y of latchYs) lid = lid.subtract(k.alongY(pocket, y - HOOK_W / 2 - 0.5, y + HOOK_W / 2 + 0.5));
 
-  return { base, lid, lever: lever(k), hook: hook(k) };
+  return { base, lid, lever: lever(k, latch), hook: hook(k, latch) };
 }
 
 /** Drawn closed about its pivot, x pointing away from the case. */
-function lever(k) {
+function lever(k, { reach: REACH }) {
   const front = 2.3, back = 0.1 - RIB - PIVOT_OUT, half = LATCH_W / 2;
   const side = k.poly([[front, 0.6 - REACH], [front, 1.3], [1.3, 2.3], [-1.6, 2.3], [-2.5, 1.5], [back, -1.6], [back, -THROW - 2.4],
-    [-0.5, -THROW - 5.5], [-0.5, 6 - REACH], [1, -REACH], [front - 0.6, -REACH]]);
+    [-0.5, -THROW - 5.5], ...(REACH > THROW + 11.5 ? [[-0.5, 6 - REACH]] : []), [1, -REACH], [front - 0.6, -REACH]]);
   const point = (d, x, z) => k.circle(d, x, z, SEG).add(k.poly([[-0.35355, 0.35355], [-0.5 - 0.05 / d, 0.2071 - 0.05 / d], [-0.5 - 0.05 / d, -0.2071 + 0.05 / d], [-0.35355, -0.35355], [0, 0]].map(([u, v]) => [x + u * d, z + v * d])));
   const gap = HOOK_W + 0.8;
   return k.alongY(side, -half, half)
@@ -178,8 +196,8 @@ function lever(k) {
 }
 
 /** Drawn closed about its axle on the lever. It bows out round the case's axle, and that bow is the spring. */
-function hook(k) {
-  const rim = PAST - PIVOT_OUT, up = CATCH + 13.5 + THROW - SQUEEZE, lip = GROOVE - 0.4;
+function hook(k, { drop, squeeze }) {
+  const rim = PAST - PIVOT_OUT, up = CATCH + drop + THROW - squeeze, lip = GROOVE - 0.4;
   const bow = PAST + 1.3 + HOOK_T / 2, run = rim + 0.5 + HOOK_T / 2, h = HOOK_T / 2;
   const bar = stroke(k, [[0, 0], [bow, THROW - 1], [bow, THROW + 1.2], [run, THROW + 4.3], [run, up + 0.6]], HOOK_T);
   const tip = k.poly([[run + h, up - 1], [run + h, up + 1.8], [run + h - 1.2, up + 3], [rim - lip + 1, up + 3], [rim - lip, up + 2], [rim - lip, up - 0.16 * lip], [rim, up], [run - h, up - 0.3], [run, up - 1]]);
@@ -300,7 +318,7 @@ export function buildCase(k, p, content, text) {
     part('case-base', 'Case base', 'caseBase', [{ name: 'Case base', slot: 'case', solid: base }], [0, 0, 0], null, walls),
     part('case-lid', 'Case lid', 'caseLid', [{ name: 'Case lid', slot: 'case', solid: lid }, ...lidBodies], [180, 0, 0], pin(PIN_X, d.hingeYs[0], d.zs, 105), walls),
   ];
-  const pivotX = inX + T + RIB + PIVOT_OUT, pivotZ = d.zs - 13.5;
+  const pivotX = inX + T + RIB + PIVOT_OUT, pivotZ = d.zs - latchSize(d.zs).drop;
   d.latchYs.forEach((y, i) => {
     const n = d.latchYs.length > 1 ? ` ${i + 1}` : '', swing = pin(pivotX, y, pivotZ, 68);
     // the hook stays upright as the lever opens, only moving out with its axle: a small turn about a point far below shows that

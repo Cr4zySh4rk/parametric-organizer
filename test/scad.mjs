@@ -90,6 +90,12 @@ const SETTINGS = {
     web: { mode: 'gridfinity', grid: { cols: 3, rows: 2, units: 4, bins: [{ c: 0, r: 0, cw: 2, rh: 1 }] } },
     scad: { type: 'gridfinity', gridfinity_bins: '2' },
   },
+  'gridfinity 1 x 1, 2 units, the lowest case': {
+    web: { mode: 'gridfinity', grid: { cols: 1, rows: 1, units: 2 } }, scad: { type: 'gridfinity', gridfinity_columns: 1, gridfinity_rows: 1, gridfinity_units: 2 },
+  },
+  'tall, with the full-size latch': {
+    web: { size: { l: 130, w: 70, h: 60 }, layout: rows([1, 1, 1, 1]) }, scad: { length: 130, height: 60, bins: '1,1,1' },
+  },
   'no case, sharp 250 x 60': {
     web: { size: { l: 250, w: 60, h: 40, corner: 1 }, layout: rows([1, 1, 1, 1]), case: { on: false } },
     scad: { length: 250, width: 60, height: 40, corner_radius: 1, bins: '1,1,1', case_on: false },

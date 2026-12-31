@@ -11,7 +11,7 @@ Or download [`docs/index.html`](docs/index.html) and double-click it. It is one 
 - **Organizer:** set the outside length, width, height and corner radius (0 for square corners). Drag across bins to join them into a bigger one, split any bin, drag any wall, or type a bin's exact width and depth. Bins can all be different.
 - **Snap-on lids:** each bin of at least 14 x 14 mm gets a hinged lid that clicks shut.
 - **Gridfinity:** turn on "Make compatible with Gridfinity" and every bin becomes its own part on 42 mm squares, with a baseplate built into the case floor.
-- **Rugged case:** sized around the organizer, with ribs, hinges and lever latches. Small ribs keep the organizer from rattling, and it stands above the rim so that you can lift it out.
+- **Rugged case:** sized around the organizer, in height too, with ribs, hinges and lever latches. Small ribs keep the organizer from rattling, and it stands above the rim so that you can lift it out.
 - **Labels:** engraved, embossed or embedded (flush), with an optional second color for an AMS.
 
 ## The 3MF
@@ -37,7 +37,7 @@ Colored labels need a multi-material unit, or turn their color off. Always check
 - The case hinges and latches turn on pieces of 1.75 mm filament. The app lists the lengths to cut.
 - To fit a bin lid, stand it upright, push one hinge pin fully into its hole, then press the other side straight down until it clicks.
 
-The lids' hinge and snap come from a design that was printed and refined on a real printer. The case is a resized version of an existing design, and its snug-fit ribs have not been tested in print yet. Print a small case first.
+The lids' hinge and snap come from a design that was printed and refined on a real printer. The case is a resized version of an existing design. Its snug-fit ribs, and the smaller latch that cases for trays under about 45 mm get, have not been tested in print yet. Print a small case first.
 
 ## Building it
 

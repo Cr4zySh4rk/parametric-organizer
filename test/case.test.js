@@ -36,6 +36,8 @@ const gridfinity = (cols, rows, units = 4) => ({ mode: 'gridfinity', grid: { col
 const CASES = {
   '60x40x15': organizer(60, 40, 15), '100x70x23': organizer(100, 70, 23), '160x110x40': organizer(160, 110, 40),
   '170x60x70': organizer(170, 60, 70), '250x180x60': organizer(250, 180, 60), '290x200x40': organizer(290, 200, 40),
+  'gridfinity 1x1x2': gridfinity(1, 1, 2), 'gridfinity 1x1x3': gridfinity(1, 1, 3), 'gridfinity 3x2x5': gridfinity(3, 2, 5), 'gridfinity 3x2x6': gridfinity(3, 2, 6), 'gridfinity 3x2x7': gridfinity(3, 2, 7),
+  '100x70x30': organizer(100, 70, 30), '100x70x44': organizer(100, 70, 44),
   'smallest': organizer(40, 30, 12, { corner: 10 }), 'sharp corners': organizer(120, 80, 30, { corner: 1 }),
   'square corners': organizer(120, 80, 30, { corner: 0 }), 'square, small': organizer(60, 40, 23, { corner: 0 }), 'square, big': organizer(290, 200, 40, { corner: 0 }),
   'corner 14': organizer(100, 70, 23, { corner: 14 }), 'corner 20': organizer(160, 110, 40, { corner: 20 }), 'corner 20, small': organizer(60, 40, 23, { corner: 20 }),
@@ -87,6 +89,17 @@ for (const [name, raw] of Object.entries(CASES)) {
         assert.ok(overlap(a, b) < 0.5, `${what} ${overlap(a, b)}`);
     }
 
+    // the latch opens: the lever turns freely, and the hook, kept upright, comes clear of the lid before the lever reaches it
+    const { origin } = parts.find((q) => q.kind === 'lever').joint;
+    let free = null;
+    for (let deg = 5; deg <= 65 && free === null; deg += 5) {
+      const a = deg * Math.PI / 180, turned = swing(levers[0], { origin, axis: [-1, 0, 0] }, deg);
+      const moved = hooks[0].translate([0, Math.cos(a) - 1 - 4.3 * Math.sin(a), 4.3 * (1 - Math.cos(a)) - Math.sin(a)]);
+      assert.ok(overlap(turned, base) < 0.05 && overlap(turned, lid) < 0.05 && overlap(turned, moved) < 0.05 && overlap(moved, base) < 0.05, `latch jams at ${deg}`);
+      if (deg > 15 && overlap(moved, lid) < 0.01) free = deg;
+    }
+    assert.ok(free, 'the hook comes free');
+
     // snug: the ribs bite, by less than 0.15
     const bite = overlap(base, content);
     assert.ok(bite > 0.05, `crush ribs reach the content: ${bite}`);
@@ -98,9 +111,13 @@ for (const [name, raw] of Object.entries(CASES)) {
     const face = k.up(k.rrect(c.l - 4, c.w - 4, Math.max(0, c.corner - 2)), 0.1, c.h + 0.16);
     assert.ok(face.subtract(lid).volume() < 0.01, `the lid is flat inside: ${face.subtract(lid).volume()}`);
 
+    // no higher than it must be: only the lowest content is raised, and nothing is under a taller one
+    assert.ok(info.floorRise <= Math.max(0, 15.8 + 6 - 1.6 - c.h) + 1e-6, `raised ${info.floorRise}`);
+    assert.ok(info.outer.h <= c.h + 1.6 + info.floorRise + 9.5 || c.corner < 6, `${info.outer.h} high for ${c.h}`);
+
     // enclosed, and enough of it stands above the base's rim to lift it out
     const joint = parts[1].joint, rim = joint.origin[2], box = lid.boundingBox(), inside = content.boundingBox(), floor = base.boundingBox();
-    assert.ok(c.h - rim >= 8 - 1e-6, `stands ${c.h - rim} above the rim`);
+    assert.ok(c.h - rim >= (c.h < 22.2 ? 6 : 8) - 1e-6, `stands ${c.h - rim} above the rim`);
     assert.ok(box.max[2] >= c.h + 1.6 && floor.min[2] <= -1.6 + 1e-6);
     for (const i of [0, 1]) assert.ok(box.min[i] < inside.min[i] - 1.6 && box.max[i] > inside.max[i] + 1.6);
 

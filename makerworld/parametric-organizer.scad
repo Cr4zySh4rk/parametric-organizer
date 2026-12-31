@@ -57,7 +57,7 @@ case_on = true;
 case_title = "";
 // Gap around the organizer inside the case in mm, smaller is snugger
 case_snugness = 0.25; // [0.1:0.05:0.6]
-// Height of the case lid in mm
+// Most height for the case lid in mm; a low organizer gets a lower one
 case_lid_height = 20; // [18:1:30]
 
 /* [Colors] */
@@ -618,21 +618,31 @@ module gf_bin(i) {
 
 T = 1.6; RIB = 2.8; SLOPE = 8; KR = 3.2; RIB_W = 9;
 AXLE = 2.12; UP_HOLE = 2.15; HINGE_HALF = 17.4; HINGE_ROOM = 18; LATCH_HALF = 19.4;
-LATCH_W = 28; PIVOT_OUT = 0.9; LREACH = 23; THROW = 4.3; PAST = 1;
-HOOK_W = 16; GROOVE = 4; CATCH = 6.5; HOOK_T = 3; SQUEEZE = 0.4;
-MIN_ZS = 13.5 + LREACH + 0.5;
+LATCH_W = 28; PIVOT_OUT = 0.9; THROW = 4.3; PAST = 1;
+HOOK_W = 16; GROOVE = 4; CATCH = 6.5; HOOK_T = 3;
+FULL_ZS = 37; MIN_ZS = 15.8;  // base heights for the full-size latch and for the smallest one
+LOW_LID = 14; MIN_GRIP = 8; LOW_GRIP = 6;
 LID_GAP = 0.15; CRUSH = 0.12; CRUSH_R = 1; PIN_X = -T - RIB - 2;
 
 PLAY = clamp(case_snugness, 0.1, 0.6);
-LIDH = clamp(case_lid_height, 18, 30);
+LIDH_MAX = clamp(case_lid_height, 18, 30);
 LONG = C_L + 2 * PLAY;
 ROUND_R = max(6, min(22.5, C_CORNER + PLAY + T, (LONG + 2 * T - 31) / 2));
 IN_R = min(ROUND_R - T, C_CORNER + PLAY);
 EXTRA = max(0, ROUND_R - T - IN_R - (ROUND_R - 1.2 - IN_R) / S2);
 // The organizer stands up into the lid as far as the lid's inner bevel allows, and the lid's flat underside stops just above it
 SLACK = max(0.3 - PLAY - EXTRA, (0.2929 * (ROUND_R - T - C_CORNER) - PLAY - EXTRA + 0.2) / 0.7071);
-GRIP = max(8, min(LIDH - SLOPE - (S2 - 1) * T + RIB - SLACK, C_H - 8));
+// The case is as high as the organizer needs. A low one gets a lower lid and a smaller latch; only under MIN_ZS is it raised.
+OVER = SLOPE + (S2 - 1) * T - RIB + SLACK;
+MOST = max(MIN_GRIP, min(LIDH_MAX - OVER, C_H - 8));
+GRIP = T + C_H - MOST >= FULL_ZS ? MOST
+  : T + C_H - MIN_GRIP >= MIN_ZS ? min(MOST, max(MIN_GRIP, T + C_H - FULL_ZS))
+  : max(LOW_GRIP, T + C_H - MIN_ZS);
 ZS = max(MIN_ZS, T + C_H - GRIP);
+LIDH = min(LIDH_MAX, max(LOW_LID, GRIP + OVER));
+DROP = ZS >= FULL_ZS ? 13.5 : 5 + 8.5 * max(0, (ZS - 20.5) / (FULL_ZS - 20.5));  // rim to the lever's pivot
+LREACH = min(23, ZS - 0.5 - DROP);                // pivot to the lever's end, 0.5 above the table
+SQUEEZE = 0.4 * min(1, max(0.65, LREACH / 16));   // a short lever has less leverage
 RISE = ZS + GRIP - C_H - T;
 FAR = C_W + PLAY + EXTRA - PIN_X;
 THICKEN = max(0, 1.6 - PLAY - EXTRA + sqrt(FAR * FAR + GRIP * GRIP - 4.3 * 4.3) - FAR + 0.2);
@@ -657,7 +667,7 @@ RIB_YS = concat(low2, [for (y = low2) IN_Y - y], IN_Y - 2 * inner_taken >= 60 ? 
 RIB_XS = IN_X * 0.25 - RIB_W / 2 >= CR - 1 ? [IN_X * 0.25, IN_X * 0.75] : IN_X >= RIB_W + 2 * CR - 2 ? [IN_X / 2] : [];
 RIM_X = IN_X + T + RIB;
 PIVOT_X = RIM_X + PIVOT_OUT;
-PIVOT_Z = ZS - 13.5;
+PIVOT_Z = ZS - DROP;
 
 // The inside outline grown by `o`, corners following
 function rr_pts(o) = rrpts(IN_X + 2 * o, IN_Y + 2 * o, max(0.01, ROUND_R - T + o), IN_X / 2, IN_Y / 2);
@@ -689,6 +699,7 @@ module knuckle(x, z, wall, s) {
   polygon([[wall, z], [x, z], [x - KR * S2 / 2, z + s * KR * S2 / 2], [wall, z + s * (KR * S2 + abs(x - wall))]]);
 }
 
+module lug_side(lug) intersection() { polygon(lug); translate([RIM_X - 20, 0]) square([40, ZS - 0.3]); }
 module base_shell() {
   in_foot = 2.4 - T + T * S2; side_x = IN_X + T;
   lug = [[side_x - 0.8, 2.4], [side_x + 0.6, 0], [RIM_X - 1.2, 0], [RIM_X, 1.2], [RIM_X, PIVOT_Z - 4.8 - PIVOT_OUT], [PIVOT_X + 2.4, PIVOT_Z - 2.4], [PIVOT_X + 2.4, PIVOT_Z + 2.4], [RIM_X - 0.2, PIVOT_Z + 5.7], [RIM_X - 0.2, ZS - 5], [side_x - 0.8, ZS - 5]];
@@ -706,11 +717,14 @@ module base_shell() {
               difference() {
                 rr_loft([[T + 0.3, ZS - 9], [T + RIB, ZS - 9 + RIB - 0.3], [T + RIB, ZS]]);
                 up(12, ZS - 10) rr(T / 2);
+                // a low base has the lever in front of this band, which makes room for it under a 45 degree ceiling
+                for (y = LATCH_YS) along_y(y - LATCH_W / 2 - 0.4, y + LATCH_W / 2 + 0.4)
+                  polygon([[side_x, -1], [RIM_X + 1, -1], [RIM_X + 1, PIVOT_Z + 5.6], [side_x, PIVOT_Z + 0.9]]);
               }
               rib_tabs(T / 2, 1.2, 0, ZS - 1);
               for (y = LATCH_YS) {
-                along_y(y - LATCH_HALF, y - LATCH_W / 2 - 0.4) polygon(lug);
-                along_y(y + LATCH_W / 2 + 0.4, y + LATCH_HALF) polygon(lug);
+                along_y(y - LATCH_HALF, y - LATCH_W / 2 - 0.4) lug_side(lug);
+                along_y(y + LATCH_W / 2 + 0.4, y + LATCH_HALF) lug_side(lug);
               }
               up(2.4, ZS - 0.4) difference() { rr(RIB - 0.3); rr(RIB - 1.7); }
             }
@@ -760,7 +774,7 @@ module lid_shell() {
               box(-50, -50, ZS - 2, IN_X + 50, IN_Y + 50, FLAT);
             }
           }
-          for (y = HINGE_YS) box(PIN_X + 2.5, y - 17.5, ZS, PIN_X + 5.5, y + 17.5, ZS + 8);
+          for (y = HINGE_YS) box(PIN_X + 2.5, y - 17.5, ZS, PIN_X + 5.5, y + 17.5, ZS + min(8, LIDH - SLOPE));
         }
         for (y = HINGE_YS) along_y(y - HINGE_ROOM, y + HINGE_ROOM) translate([PIN_X, ZS]) circle(d = 2 * KR + 0.8, $fn = 64);
       }
@@ -784,7 +798,7 @@ module axle_point(d, x, z) {
 module lever() {
   half = LATCH_W / 2; gap = HOOK_W + 0.8;
   difference() {
-    along_y(-half, half) polygon([[LEVER_FRONT, 0.6 - LREACH], [LEVER_FRONT, 1.3], [1.3, 2.3], [-1.6, 2.3], [-2.5, 1.5], [LEVER_BACK, -1.6], [LEVER_BACK, -THROW - 2.4], [-0.5, -THROW - 5.5], [-0.5, 6 - LREACH], [1, -LREACH], [LEVER_FRONT - 0.6, -LREACH]]);
+    along_y(-half, half) polygon([[LEVER_FRONT, 0.6 - LREACH], [LEVER_FRONT, 1.3], [1.3, 2.3], [-1.6, 2.3], [-2.5, 1.5], [LEVER_BACK, -1.6], [LEVER_BACK, -THROW - 2.4], [-0.5, -THROW - 5.5], LREACH > THROW + 11.5 ? [-0.5, 6 - LREACH] : [0.25, -(THROW + 5.5 + LREACH) / 2], [1, -LREACH], [LEVER_FRONT - 0.6, -LREACH]]);
     box(-6, -gap / 2, 10 - THROW - 13.6, 6, gap / 2, 10 - THROW + 6.4);
     along_y(-half - 1, half + 1) axle_point(AXLE, 0, 0);
     along_y(-half + 0.7, half + 0.7) axle_point(AXLE, -PAST, -THROW);
@@ -801,7 +815,7 @@ function stroke_side(pts, h) = [for (i = [0:len(pts) - 1])
 function reversed(v) = [for (i = [len(v) - 1:-1:0]) v[i]];
 
 // Hook: drawn closed about its axle on the lever. It bows out round the case's axle, and that bow is the spring.
-HK_RIM = PAST - PIVOT_OUT; HK_UP = CATCH + 13.5 + THROW - SQUEEZE; HK_LIP = GROOVE - 0.4;
+HK_RIM = PAST - PIVOT_OUT; HK_UP = CATCH + DROP + THROW - SQUEEZE; HK_LIP = GROOVE - 0.4;
 HK_BOW = PAST + 1.3 + HOOK_T / 2; HK_RUN = HK_RIM + 0.5 + HOOK_T / 2;
 HK_BAR = [[0, 0], [HK_BOW, THROW - 1], [HK_BOW, THROW + 1.2], [HK_RUN, THROW + 4.3], [HK_RUN, HK_UP + 0.6]];
 HK_TIP = let(h = HOOK_T / 2, run = HK_RUN, u = HK_UP, rim = HK_RIM, lip = HK_LIP)
@@ -1030,7 +1044,7 @@ MESSAGES = concat(
   len(PLATES) > 24 ? ["There are more than 24 plates, so some parts are missing. Use bigger bins."] : []);
 // Normal for some sizes, so only in the log
 INFO = concat(
-  case_on && RISE > 0.05 ? [str("The organizer stands ", round(RISE * 10) / 10, " mm above the case floor, so that the latches fit below it.")] : [],
+  case_on && RISE > 0.05 ? [str("The organizer stands ", round(RISE * 10) / 10, " mm above the case floor, so that the latch fits below it.")] : [],
   case_on && N_LATCH == 1 ? ["The case is short, so it has one latch and one hinge."] : []);
 for (m = concat(MESSAGES, INFO)) echo(str("NOTE: ", m));
 if (case_on) echo(str("Cut from 1.75 mm filament: hinges ", N_LATCH, " x 33 mm, latch levers ", N_LATCH, " x 38 mm, latch hooks ", N_LATCH, " x 27 mm."));

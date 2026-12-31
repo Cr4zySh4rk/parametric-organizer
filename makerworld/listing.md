@@ -10,7 +10,7 @@ Open it in the customizer, set the size and the bins, and it makes:
 
 - a tray with bins of any size, or separate Gridfinity bins
 - a snap-on hinged lid for each bin that is big enough, with your label on it
-- a case that fits around it, with printed latches
+- a case that fits around it in length, width and height, with printed latches
 
 Trays, lids, case and latches are kept on separate plates.
 

@@ -225,7 +225,10 @@ with sync_playwright() as pw:
     changes(g, 'case on', lambda: g.click('#case'))
     changes(g, 'case title', lambda: g.fill('#title', 'SCREWS'))
     changes(g, 'play', lambda: (g.focus('#play'), g.keyboard.press('ArrowRight'), g.keyboard.press('ArrowRight')))
+    low = g.input_value('#h')
+    changes(g, 'a tall organizer', lambda: number(g, '#h', 60))  # a low one's lid is already as low as it can be
     changes(g, 'lid height', lambda: number(g, '#lidh', 24))
+    changes(g, 'back to the low one', lambda: number(g, '#h', low))
     for sel in ('#ci-size', '#ci-latches', '#ci-fil'):
         check(bool(g.inner_text(sel).strip()), f'case info {sel}')
 
