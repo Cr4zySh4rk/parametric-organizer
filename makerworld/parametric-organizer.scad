@@ -1026,11 +1026,13 @@ MESSAGES = concat(
   gf ? flat([for (r = gf_rows_in) r[2]]) : [],
   gf && gf_dropped > 0 ? [str(gf_dropped, " bin(s) in the Gridfinity text do not fit in ", G_COLS, " x ", G_ROWS, " squares and are left out.")] : [],
   BIN_MSGS, NOTCH_MSGS, TEXT_MSGS,
-  case_on && RISE > 0.05 ? [str("The organizer stands ", round(RISE * 10) / 10, " mm above the case floor, so that the latches fit below it.")] : [],
-  case_on && N_LATCH == 1 ? ["The case is short, so it has one latch and one hinge."] : [],
   BIGGEST > PLATE ? [str("The biggest part is ", ceil(BIGGEST), " mm: choose a printer whose plate is bigger than that.")] : [],
   len(PLATES) > 24 ? ["There are more than 24 plates, so some parts are missing. Use bigger bins."] : []);
-for (m = MESSAGES) echo(str("NOTE: ", m));
+// Normal for some sizes, so only in the log
+INFO = concat(
+  case_on && RISE > 0.05 ? [str("The organizer stands ", round(RISE * 10) / 10, " mm above the case floor, so that the latches fit below it.")] : [],
+  case_on && N_LATCH == 1 ? ["The case is short, so it has one latch and one hinge."] : []);
+for (m = concat(MESSAGES, INFO)) echo(str("NOTE: ", m));
 if (case_on) echo(str("Cut from 1.75 mm filament: hinges ", N_LATCH, " x 33 mm, latch levers ", N_LATCH, " x 38 mm, latch hooks ", N_LATCH, " x 27 mm."));
 
 // ---------------------------------------------------------------- assembly view
