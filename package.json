@@ -6,7 +6,8 @@
   "description": "Web app that generates 3D-printable organizers, Gridfinity bins and a matching rugged case, exported as a multi-plate 3MF",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test \"test/*.test.js\"",
+    "test:scad": "node --test test/scad.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.4",

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { packPlates, footprint, squareOn } from '../src/core/plates.js';
-import { PRINTERS, normalize } from '../src/core/params.js';
+import { PRINTERS, normalize, plateFor, bedOf } from '../src/core/params.js';
 import { makeKernel } from '../src/core/kernel.js';
 
 const item = (w, d, kind = 'lid', slot = kind, name = `${kind} ${w}x${d}`) => ({ part: { name, kind, bodies: [{ slot }] }, w, d });
@@ -136,16 +136,55 @@ test('a chosen printer with a big enough bed is kept, else one without the reser
   }
 });
 
-test('the working square is on every bed and off its corner, with the prime tower beside it when there is room', () => {
-  for (const [name, { bed, depth = bed, square }] of Object.entries(PRINTERS)) {
-    for (let size = 180; size <= (square ?? Math.min(bed, depth)); size += 2) {
-      const o = squareOn(name, size);
-      assert.ok(o.x >= 0 && o.y >= 0 && o.x + size <= bed && o.y + size <= depth, `${name} ${size}`);
-      if (square) assert.ok(o.x >= 18 || o.y >= 28, `${name} ${size} on the corner`);
-      if (o.tower) assert.ok(o.tower[0] >= o.x + size - 2 && o.tower[0] + 35 <= bed, `${name} ${size} tower`);
+test('the working square is on every bed and off its reserved areas, with the prime tower beside it when there is room', () => {
+  // [x0, y0, x1, y1] that nothing may stand on, from the printers' profiles (strips a few mm wide are left to the 4 mm margin)
+  const reserved = {
+    P1S: [[0, 0, 18, 28]], X1C: [[0, 0, 18, 28]], H2S: [[0, 302, 340, 320]],
+    centauri: [[246, 0, 256, 20]], q1pro: [[25, 240, 245, 245]], plus4: [[0, 302, 35, 305], [293, 0, 305, 20]],
+  };
+  for (const printer of Object.keys(PRINTERS)) {
+    const q = bedOf(normalize({ printer })), { bed, depth = bed, square } = q;
+    for (let size = 180; size <= (square ?? Math.min(bed, depth)); size++) {
+      const o = squareOn(printer, size, q);
+      assert.ok(o.x >= 0 && o.y >= 0 && o.x + size <= bed && o.y + size <= depth, `${printer} ${size}`);
+      // (a square deeper than the H2S's strip allows has to reach into it)
+      for (const [x0, y0, x1, y1] of printer === 'H2S' && size > 302 ? [] : reserved[printer] ?? []) assert.ok(o.x >= x1 || o.x + size <= x0 || o.y >= y1 || o.y + size <= y0, `${printer} ${size} on a reserved area`);
+      if (o.tower) assert.ok(o.tower[0] >= o.x + size - 2 && o.tower[0] + 35 <= bed, `${printer} ${size} tower`);
     }
-    assert.equal(!!squareOn(name, 180).tower, name !== 'A1M', name);
   }
+});
+
+test('a bed too small switches only to another of the same maker', () => {
+  const to = (printer, biggest) => { const r = plateFor(normalize({ printer }), biggest); return [r.printer, r.fits, r.size]; };
+  assert.deepEqual(to('ender3v3se', 215), ['ender3v3se', true, 220]);
+  assert.deepEqual(to('ender3v3se', 250), ['k1max', true, 260]);
+  assert.deepEqual(to('mini', 200), ['mk4s', true, 210]);
+  assert.deepEqual(to('mini', 240), ['xl', true, 250]);
+  assert.deepEqual(to('sv06', 300), ['sv08', true, 310]);
+  // nothing of the maker's holds it: the choice stays, and the part is too big
+  assert.deepEqual(to('ad5m', 250), ['ad5m', false, 220]);
+  assert.deepEqual(to('sv08', 360), ['sv08', false, 350]);
+  assert.deepEqual(to('A1M', 330), ['H2S', false, 320]);
+  for (const printer of Object.keys(PRINTERS)) for (const biggest of [100, 200, 260, 330, 440]) {
+    const [other] = to(printer, biggest);
+    assert.equal(PRINTERS[other].maker, PRINTERS[printer].maker, `${printer} ${biggest}`);
+  }
+});
+
+test('a custom bed is never switched, and no plate is bigger than it', () => {
+  const p = normalize({ printer: 'custom', bed: { w: 150, d: 130 } });
+  assert.deepEqual(plateFor(p, 100), { size: 130, printer: 'custom', grew: false, switched: false, fits: true });
+  assert.equal(plateFor(p, 200).fits, false);
+  const items = [item(100, 100), item(140, 40)], r = packPlates(items, { p });
+  assert.deepEqual([r.size, r.printer, r.tooBig.length], [130, 'custom', 1]);
+  assert.equal(plateFor(normalize({ printer: 'custom', bed: { w: 500, d: 400 } }), 390).fits, true);
+});
+
+test('old and odd saved settings still open', () => {
+  const old = normalize({ v: 1, printer: 'X1C' });
+  assert.deepEqual([old.printer, old.bed], ['X1C', { w: 220, d: 220 }]);
+  for (const printer of ['H2D', 'toString', 'constructor', '__proto__', 5]) assert.equal(normalize({ printer }).printer, 'A1M');
+  assert.deepEqual(normalize({ bed: { w: 5, d: 'x' } }).bed, { w: 100, d: 220 });
 });
 
 test('footprint is measured in the printing pose', async () => {

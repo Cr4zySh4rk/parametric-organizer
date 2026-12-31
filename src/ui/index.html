@@ -166,10 +166,16 @@
 
   <footer>
     <div id="toobig" role="alert" hidden></div>
+    <div class="row end" id="bedsize" hidden>
+      <label class="field narrow">Bed width, mm<input type="number" id="bedw" step="1" inputmode="decimal"></label>
+      <label class="field narrow">Bed depth, mm<input type="number" id="bedd" step="1" inputmode="decimal"></label>
+    </div>
     <div class="row end">
       <label class="field grow">Printer<select id="printer"></select></label>
       <button type="button" id="download" class="primary">Download 3MF</button>
     </div>
+    <button type="button" id="download2" hidden></button>
+    <p id="printer-note" class="hint" hidden></p>
     <p id="switched" role="status" hidden></p>
     <p id="counts" class="hint" role="status">Building the model</p>
   </footer>

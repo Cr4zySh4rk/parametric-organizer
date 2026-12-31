@@ -4,16 +4,46 @@ import { evenGrid, cleanTree, resolveTree, cleanGrid, resolveGrid } from './layo
 export const GF = { pitch: 42, gap: 0.25, unitH: 7, foot: 4.75, plate: 4.65, r: 3.75 };
 export const TEXT_STYLES = { engraved: 'Engraved', embossed: 'Embossed', embedded: 'Embedded (flush)' };
 export const FONTS = ['DejaVu Sans', 'Inter', 'Roboto Condensed', 'Barlow', 'Oswald', 'Nunito', 'Bitter'];
-/** Printers whose own presets the exported project names, smallest bed first. bed is its width, depth its depth when that differs.
- * square is the biggest square clear of the bed's reserved corner. */
-export const PRINTERS = {
-  A1M: { name: 'Bambu Lab A1 mini', bed: 180 }, A1: { name: 'Bambu Lab A1', bed: 256 },
-  P1S: { name: 'Bambu Lab P1S', bed: 256, square: 228 }, P2S: { name: 'Bambu Lab P2S', bed: 256 }, X1C: { name: 'Bambu Lab X1 Carbon', bed: 256, square: 228 },
-  H2S: { name: 'Bambu Lab H2S', bed: 340, depth: 320 },
-};
+/**
+ * The printers offered, grouped by maker, smallest bed first within each. bed is the bed's width, depth its
+ * depth when that differs; square is the biggest square clear of the bed's reserved areas. main: 'zip' where
+ * the maker's own slicer ignores plates, so one file per plate is the main download. Sizes of other makers'
+ * beds are the printable_area values in OrcaSlicer's printer profiles. 'custom' takes its size from p.bed.
+ */
+export const PRINTERS = Object.fromEntries(Object.entries({
+  'Bambu Lab': {
+    A1M: { name: 'Bambu Lab A1 mini', bed: 180 }, A1: { name: 'Bambu Lab A1', bed: 256 },
+    P1S: { name: 'Bambu Lab P1S', bed: 256, square: 228 }, P2S: { name: 'Bambu Lab P2S', bed: 256 }, X1C: { name: 'Bambu Lab X1 Carbon', bed: 256, square: 228 },
+    H2S: { name: 'Bambu Lab H2S', bed: 340, depth: 320 },
+  },
+  Creality: {
+    ender3v3se: { name: 'Creality Ender-3 V3 SE', bed: 220 }, ender3v3ke: { name: 'Creality Ender-3 V3 KE', bed: 220 },
+    k1c: { name: 'Creality K1C', bed: 220 }, k1max: { name: 'Creality K1 Max', bed: 300 }, k2plus: { name: 'Creality K2 Plus', bed: 350 },
+  },
+  Prusa: {
+    mini: { name: 'Prusa MINI', bed: 180, main: 'zip' }, mk4s: { name: 'Prusa MK4S', bed: 250, depth: 210, main: 'zip' },
+    coreone: { name: 'Prusa CORE One', bed: 250, depth: 220, main: 'zip' }, xl: { name: 'Prusa XL', bed: 360, main: 'zip' },
+  },
+  Anycubic: { kobras1: { name: 'Anycubic Kobra S1', bed: 250 }, kobra3: { name: 'Anycubic Kobra 3', bed: 255 } },
+  Elegoo: {
+    neptune4pro: { name: 'Elegoo Neptune 4 Pro', bed: 230 }, centauri: { name: 'Elegoo Centauri Carbon', bed: 256, square: 246 },
+    neptune4max: { name: 'Elegoo Neptune 4 Max', bed: 426 },
+  },
+  Sovol: { sv06: { name: 'Sovol SV06', bed: 220 }, sv08: { name: 'Sovol SV08', bed: 350 } },
+  Flashforge: { ad5m: { name: 'Flashforge Adventurer 5M', bed: 220 } },
+  Qidi: { q1pro: { name: 'Qidi Q1 Pro', bed: 245, square: 240 }, plus4: { name: 'Qidi X-Plus 4', bed: 305, square: 293 } },
+  Voron: { voron300: { name: 'Voron 2.4 300', bed: 300 }, voron350: { name: 'Voron 2.4 350', bed: 350 } },
+  Other: { custom: { name: 'Custom bed size', main: 'zip' } },
+}).flatMap(([maker, list]) => Object.entries(list).map(([id, q]) => [id, { maker, ...q }])));
+
+/** A printer's entry with its bed size filled in, which for 'custom' comes from the settings. */
+export function bedOf(p, id = p.printer) {
+  return id === 'custom' ? { ...PRINTERS.custom, bed: p.bed.w, depth: p.bed.d } : PRINTERS[id];
+}
+
 export const LIMITS = {
   l: [40, 290], w: [30, 290], h: [12, 120], corner: [0, 20], floor: [0.8, 3], bin: [8, 280],
-  cols: [1, 6], rows: [1, 6], units: [2, 14], textSize: [2, 12], depth: [0.4, 0.8], play: [0.1, 0.6], lidH: [18, 30],
+  cols: [1, 6], rows: [1, 6], units: [2, 14], textSize: [2, 12], depth: [0.4, 0.8], play: [0.1, 0.6], lidH: [18, 30], bed: [100, 600],
 };
 
 export const DEFAULTS = {
@@ -27,6 +57,7 @@ export const DEFAULTS = {
   case: { on: true, title: '', play: 0.25, lidH: 20 },
   colors: { body: '#dcd8cf', lid: '#2f6db5', text: '#ffffff', case: '#2f62c9', latch: '#d8322a' },
   printer: 'A1M', // plates are 180 x 180 and grow by themselves when a part is bigger: see plateFor()
+  bed: { w: 220, d: 220 }, // the bed of the 'custom' printer
 };
 
 const num = (v, [lo, hi], d) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, +v)) : d);
@@ -43,7 +74,8 @@ export function normalize(raw) {
     text: { style: TEXT_STYLES[t.style] ? t.style : D.text.style, color: t.color !== false, size: t.size == null || t.size === '' ? null : num(t.size, L.textSize, null), font: FONTS.includes(t.font) ? t.font : D.text.font, bold: t.bold !== false, depth: num(t.depth, L.depth, D.text.depth) },
     case: { on: c.on !== false, title: String(c.title ?? '').slice(0, 60), play: num(c.play, L.play, D.case.play), lidH: num(c.lidH, L.lidH, D.case.lidH) },
     colors: Object.fromEntries(Object.entries(D.colors).map(([n, d]) => [n, color(k[n], d)])),
-    printer: PRINTERS[r.printer] ? r.printer : D.printer,
+    printer: Object.hasOwn(PRINTERS, r.printer) ? r.printer : D.printer,
+    bed: { w: num(r.bed?.w, L.bed, D.bed.w), d: num(r.bed?.d, L.bed, D.bed.d) },
   };
   p.layout = cleanTree(r.layout ?? D.layout);
   p.grid.bins = cleanGrid(p.grid);
@@ -72,13 +104,18 @@ export const PLATE = 180;
 /**
  * The plate size for a job whose biggest part has this footprint, and the printer to name for it:
  * { size, printer, grew, switched, fits }. Plates are 180 mm square; a bigger part makes them just big enough, in 10 mm steps.
- * If the chosen printer's bed is smaller than that, the smallest listed printer that fits takes its place.
+ * If the chosen printer's bed is smaller than that, the smallest printer of the same maker that fits takes its
+ * place; if none does, the choice stays and fits is false (a Bambu choice then becomes the H2S). A custom bed
+ * never changes. No plate is bigger than the bed.
  */
 export function plateFor(p, biggest, margin = 4) {
   const size = biggest <= PLATE - 2 ? PLATE : Math.ceil((biggest + 2 * margin) / 10) * 10;
-  const room = (k) => PRINTERS[k].square ?? Math.min(PRINTERS[k].bed, PRINTERS[k].depth ?? PRINTERS[k].bed);
+  const room = (k) => { const q = bedOf(p, k); return q.square ?? Math.min(q.bed, q.depth ?? q.bed); };
   // A part may use nearly the whole bed before a bigger printer is needed.
-  const holds = (k) => room(k) >= size || room(k) >= biggest + 2;
-  const printer = holds(p.printer) ? p.printer : Object.keys(PRINTERS).find(holds) ?? 'H2S';
-  return { size: Math.min(size, room(printer)), printer, grew: size > PLATE, switched: printer !== p.printer, fits: holds(printer) };
+  const holds = (k) => room(k) >= biggest + 2;
+  const { maker } = PRINTERS[p.printer];
+  const other = () => (p.printer === 'custom' ? undefined : Object.keys(PRINTERS).find((k) => PRINTERS[k].maker === maker && holds(k)));
+  const printer = holds(p.printer) ? p.printer : other() ?? (maker === 'Bambu Lab' ? 'H2S' : p.printer);
+  const side = Math.min(size, room(printer));
+  return { size: side, printer, grew: side > PLATE, switched: printer !== p.printer, fits: holds(printer) };
 }

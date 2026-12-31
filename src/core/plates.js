@@ -1,6 +1,6 @@
 // Arranges printed parts on square plates. Each family of parts has its own plates, as few and as tightly packed as possible.
 // The plate is 180 mm square and grows when a part is bigger (plateFor in params.js).
-import { PRINTERS, PLATE, plateFor } from './params.js';
+import { PRINTERS, PLATE, plateFor, bedOf } from './params.js';
 
 // In plate order. A kind not listed here gets plates of its own under "Parts".
 const FAMILIES = [
@@ -9,26 +9,48 @@ const FAMILIES = [
 ];
 const family = (part) => (part.kind === 'lever' || part.kind === 'hook' ? 'clasp' : part.kind);
 
-// What to stay clear of on a bed, from Bambu's machine profiles: the front-left corner the P1S and X1C cannot
-// print on, and the clump-detection strip at the back of the H2S. `tower` is that bed's prime tower width.
-const BEDS = { P1S: { corner: [18, 28] }, X1C: { corner: [18, 28] }, H2S: { back: 302, tower: 60 } };
+// What to stay clear of on a bed, from the makers' machine profiles (Bambu Studio's and OrcaSlicer's):
+// corner: a front-left corner that cannot print (P1S, X1C). back: nothing behind this y. right: nothing
+// past this x. tower: that printer's prime tower width, if not 35. origin: the front-left corner of a bed
+// whose coordinates do not start at 0.
+const wide = { tower: 60 };
+const BEDS = {
+  P1S: { corner: [18, 28] }, X1C: { corner: [18, 28] }, H2S: { back: 302, tower: 60 },
+  ender3v3se: wide, ender3v3ke: wide, k2plus: { tower: 40 }, mini: wide, mk4s: wide, coreone: wide, xl: wide,
+  kobra3: { tower: 45 }, centauri: { right: 246 }, sv06: wide, sv08: wide, ad5m: { tower: 60, origin: [-110, -110] },
+  q1pro: { back: 240 }, plus4: { right: 293, back: 302 }, voron300: wide, voron350: wide,
+};
+
+/** The coordinates of the bed's front-left corner. */
+export const originOf = (printer) => BEDS[printer]?.origin ?? [0, 0];
 
 /**
  * Where the working square of `size` sits on a printer's bed:
- * { x, y, tower } with x, y its front-left corner on the bed and tower the prime tower's corner, or null if
- * there is no room for one beside the square.
+ * { x, y, tower } with x, y its front-left corner measured from the bed's and tower the prime tower's corner,
+ * or null if there is no room for one beside the square. `dims` is needed for a custom bed (bedOf).
  */
-export function squareOn(printer, size) {
-  const bed = PRINTERS[printer].bed, depth = PRINTERS[printer].depth ?? bed;
-  const { corner, back = depth, tower = 35 } = BEDS[printer] ?? {};
+export function squareOn(printer, size, dims = PRINTERS[printer]) {
+  const bed = dims.bed, depth = dims.depth ?? bed;
+  const { corner, back = depth, right = bed, tower = 35 } = BEDS[printer] ?? {};
   let x = (bed - size) / 2;
   const y = Math.min((depth - size) / 2, Math.max(0, back - size));
   // Room for the tower beside the parts: its width and a 5 mm edge, less the 2 mm the parts leave free.
   const left = bed - size - tower - 3;
   if (left >= 0) x = Math.min(x, left);
+  x = Math.min(x, Math.max(0, right - size));
   if (corner && x < corner[0] && y < corner[1]) x = corner[0];
   const tx = bed - tower - 5;
   return { x, y, tower: tx >= x + size - 2 ? [tx, 110] : null };
+}
+
+/**
+ * Where the square goes in a file for one plate alone: the middle of the bed, or squareOn's place on a bed
+ * with a reserved area.
+ */
+export function centredOn(p, printer, size) {
+  const { bed, depth = bed } = bedOf(p, printer), { corner, back, right } = BEDS[printer] ?? {};
+  if (corner || back || right) return squareOn(printer, size, bedOf(p, printer));
+  return { x: (bed - size) / 2, y: (depth - size) / 2 };
 }
 
 /** A part with its footprint in the printing pose, ready for packPlates. */

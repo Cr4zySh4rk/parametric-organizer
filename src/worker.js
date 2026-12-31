@@ -5,7 +5,7 @@ import { buildOrganizer } from './core/organizer.js';
 import { buildCase, caseInfo } from './core/case.js';
 import { makeText } from './core/text.js';
 import { packPlates, footprint } from './core/plates.js';
-import { write3mf } from './core/threemf.js';
+import { write3mf, writePlates } from './core/threemf.js';
 
 let assets = null, last = null, waiting = [];
 
@@ -32,12 +32,12 @@ async function build(params) {
   return last;
 }
 
-async function answer({ id, type, params }) {
+async function answer({ id, type, params, format }) {
   const t0 = performance.now();
   const r = await build(params);
   if (type === 'export') {
-    const bytes = write3mf({ plates: r.plates, p: r.p });
-    return postMessage({ id, type, bytes }, [bytes.buffer]);
+    const bytes = (format === 'zip' ? writePlates : write3mf)({ plates: r.plates, p: r.p });
+    return postMessage({ id, type, format, printer: r.plate.printer, bytes }, [bytes.buffer]);
   }
   const transfer = [];
   const parts = r.parts.map((part, i) => ({

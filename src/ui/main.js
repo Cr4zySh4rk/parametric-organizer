@@ -57,7 +57,7 @@ function fail(message) {
 }
 
 function receive({ data }) {
-  if (data.type === 'export') return save(data.bytes);
+  if (data.type === 'export') return save(data);
   if (data.type === 'error' && data.of === 'export') { exported(); return fail(data.message); }
   if (data.id !== sent || timer) return; // an older request
   $('busy').classList.remove('on');
@@ -74,7 +74,8 @@ function receive({ data }) {
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : /(ch|s|x)$/.test(word) ? 'es' : 's'}`;
 const size3 = (a, b, c) => `${mm(a)} × ${mm(b)} × ${mm(c)} mm`;
-const short = (printer) => PRINTERS[printer].name.replace('Bambu Lab ', '');
+const short = (printer) => (printer === 'custom' ? 'custom bed' : PRINTERS[printer].name.replace('Bambu Lab ', ''));
+const isBambu = (printer) => PRINTERS[printer].maker === 'Bambu Lab';
 
 function report() {
   const { parts, plates, plate, tooBig, caseInfo, notes } = model, p = store.p, c = plan.content;
@@ -83,9 +84,12 @@ function report() {
   $('switched').hidden = !plate.switched;
   $('switched').textContent = plate.switched ? `${plate.part} is ${Math.ceil(plate.biggest)} mm wide, too big for the ${short(p.printer)}. This file is set up for the ${short(plate.printer)}.` : '';
   $('toobig').hidden = plate.fits && !tooBig.length;
+  // only a Bambu choice moves to another printer when none of its maker's is big enough
+  const own = isBambu(p.printer) ? '' : ` for the ${short(p.printer)}`;
   $('toobig').textContent = tooBig.length
-    ? `Too big to print, so left out of the file: ${tooBig.map((q) => (q.w ? `${q.name} (${mm(q.w)} × ${mm(q.d)} mm)` : q.name)).join(', ')}.`
-    : plate.fits ? '' : `${plate.part} is too big for any supported printer.`;
+    ? `Too big to print${own}, so left out of the file: ${tooBig.map((q) => (q.w ? `${q.name} (${mm(q.w)} × ${mm(q.d)} mm)` : q.name)).join(', ')}.`
+    : plate.fits ? '' : `${plate.part} is too big for ${own ? `the ${short(p.printer)}` : 'any supported printer'}.`;
+  offer(plate.printer);
   const info = p.case.on ? caseInfo : null;
   $('ci-size').textContent = info ? size3(info.outer.l, info.outer.w, info.outer.h) : '';
   $('ci-latches').textContent = info ? String(info.latches) : '';
@@ -102,41 +106,80 @@ function narrow() {
 
 // ---- download ---------------------------------------------------------------
 
+/** What a button gives: the project file with its plates, or a zip with one plain 3MF for each plate. */
+const LABELS = { '3mf': 'Download 3MF', zip: 'One 3MF per plate (.zip)', project: '3MF project for OrcaSlicer' };
+
+/** Sets the buttons and the text beside them for the printer the file is set up for. */
+function offer(printer) {
+  const { main = '3mf', name } = PRINTERS[printer], bambu = isBambu(printer), custom = printer === 'custom';
+  const project = bambu ? '3mf' : 'project';
+  const kinds = bambu ? ['3mf'] : custom ? ['zip'] : main === 'zip' ? ['zip', project] : [project, 'zip'];
+  for (const [i, id] of ['download', 'download2'].entries()) {
+    const button = $(id), kind = kinds[i];
+    button.hidden = !kind;
+    if (!kind) continue;
+    button.dataset.format = kind === 'zip' ? 'zip' : '3mf';
+    button.dataset.label = LABELS[kind];
+    button.textContent = exporting?.id === id ? 'Preparing' : LABELS[kind];
+    button.disabled = !!exporting;
+  }
+  const added = `Add the ${name} in OrcaSlicer first. Without it, Orca uses generic start G-code and asks you to confirm it: don't print that.`;
+  $('printer-note').hidden = bambu;
+  $('printer-note').textContent = bambu ? '' : custom ? 'One plain 3MF per plate, centered on your bed. Pick your printer in your slicer.'
+    : main === 'zip' ? `PrusaSlicer ignores plates, hence the zip. For the Orca project: ${added}`
+      : `${added} PrusaSlicer and Cura: use the zip.`;
+}
+
 function exported() {
+  const button = $(exporting?.id ?? 'download');
   exporting = null;
-  $('download').disabled = false;
-  $('download').textContent = 'Download 3MF';
+  button.textContent = button.dataset.label ?? LABELS['3mf'];
+  for (const id of ['download', 'download2']) $(id).disabled = false;
 }
 function give(blob, name) {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
-const fileName = (ext) => {
+/** The name of a download: the size, and for another maker's printer also which one. */
+const fileName = (ext, printer) => {
   const p = store.p, s = p.size, g = p.grid;
-  return p.mode === 'gridfinity' ? `gridfinity-${g.cols}x${g.rows}x${g.units}.${ext}` : `organizer-${s.l}x${s.w}x${s.h}.${ext}`;
+  const base = p.mode === 'gridfinity' ? `gridfinity-${g.cols}x${g.rows}x${g.units}` : `organizer-${s.l}x${s.w}x${s.h}`;
+  const tail = !printer || isBambu(printer) ? '' : `-${printer}`;
+  return `${base}${tail}${ext === 'zip' ? '-plates' : ''}.${ext}`;
 };
-function save(bytes) {
-  give(new Blob([bytes], { type: 'model/3mf' }), exporting ?? fileName('3mf'));
+function save({ bytes, format, printer }) {
+  const zip = format === 'zip';
+  // the name says which printer the file is for, which is not always the one chosen
+  give(new Blob([bytes], { type: zip ? 'application/zip' : 'model/3mf' }), fileName(zip ? 'zip' : '3mf', printer));
   exported();
 }
-$('download').onclick = () => {
-  if (!worker || exporting) return;
-  exporting = fileName('3mf');
-  $('download').disabled = true;
-  $('download').textContent = 'Preparing 3MF';
-  worker.postMessage({ id: `x${Date.now()}`, type: 'export', params: store.p });
-};
+for (const id of ['download', 'download2']) {
+  $(id).onclick = () => {
+    if (!worker || exporting) return;
+    const format = $(id).dataset.format ?? '3mf', zip = format === 'zip';
+    exporting = { id };
+    for (const other of ['download', 'download2']) $(other).disabled = true;
+    $(id).textContent = zip ? 'Preparing zip' : 'Preparing 3MF';
+    worker.postMessage({ id: `x${Date.now()}`, type: 'export', format, params: store.p });
+  };
+}
 
 // ---- settings ---------------------------------------------------------------
 
 $('font').replaceChildren(...FONTS.map((f) => new Option(f, f)));
-$('printer').replaceChildren(...Object.entries(PRINTERS).map(([id, q]) => new Option(q.name, id)));
+const makers = [...new Set(Object.values(PRINTERS).map((q) => q.maker))];
+$('printer').replaceChildren(...makers.map((maker) => {
+  const group = Object.assign(document.createElement('optgroup'), { label: maker });
+  group.append(...Object.entries(PRINTERS).filter(([, q]) => q.maker === maker).map(([id, q]) => new Option(q.name, id)));
+  return group;
+}));
 
 const numbers = [
   ['l', 'size', 'l', LIMITS.l], ['w', 'size', 'w', LIMITS.w], ['h', 'size', 'h', LIMITS.h], ['corner', 'size', 'corner', LIMITS.corner], ['floor', 'size', 'floor', LIMITS.floor],
   ['cols', 'grid', 'cols', LIMITS.cols], ['rows', 'grid', 'rows', LIMITS.rows], ['units', 'grid', 'units', LIMITS.units],
   ['tsize', 'text', 'size', LIMITS.textSize], ['depth', 'text', 'depth', LIMITS.depth], ['lidh', 'case', 'lidH', LIMITS.lidH], ['play', 'case', 'play', LIMITS.play],
+  ['bedw', 'bed', 'w', LIMITS.bed], ['bedd', 'bed', 'd', LIMITS.bed],
 ];
 /** A number box applies what is typed once it is in range, and tidies itself when left. */
 function number(input, lo, hi, apply) {
@@ -238,6 +281,8 @@ function sync() {
   $('playout').textContent = `${p.case.play.toFixed(2)} mm each side`;
   for (const [name, v] of Object.entries(p.colors)) put(`c-${name}`, v);
   $('printer').value = p.printer;
+  $('bedsize').hidden = p.printer !== 'custom';
+  offer(p.printer);
   $('undo').disabled = !store.canUndo;
   $('redo').disabled = !store.canRedo;
   view.setColors(p.colors);

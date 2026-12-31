@@ -5,9 +5,9 @@ import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
-import { write3mf, plateOrigin } from '../src/core/threemf.js';
-import { packPlates, footprint, squareOn } from '../src/core/plates.js';
-import { normalize, resolve, PRINTERS } from '../src/core/params.js';
+import { write3mf, writePlates, plateOrigin, PRESETS } from '../src/core/threemf.js';
+import { packPlates, footprint, squareOn, originOf } from '../src/core/plates.js';
+import { normalize, resolve, PRINTERS, bedOf } from '../src/core/params.js';
 import { buildOrganizer } from '../src/core/organizer.js';
 import { buildCase } from '../src/core/case.js';
 import { makeText } from '../src/core/text.js';
@@ -90,7 +90,7 @@ function build(parts, settings = {}) {
   const packed = packPlates(parts.map(footprint), { p });
   assert.equal(packed.tooBig.length, 0);
   const r = read(write3mf({ plates: packed.plates, p }));
-  const { printer, size } = packed, { bed, depth = bed } = PRINTERS[printer], square = squareOn(printer, size);
+  const { printer, size } = packed, { bed, depth = bed } = PRINTERS[printer], square = squareOn(printer, size), [bx, by] = originOf(printer);
   const n = packed.plates.length, filaments = r.config.filament_colour.length;
 
   assert.equal(r.items.length, parts.length);
@@ -123,7 +123,7 @@ function build(parts, settings = {}) {
       const id = metadata(q).object_id;
       assert.ok(!seen.has(id), 'on two plates');
       seen.add(id);
-      const b = placed.get(id), x0 = b.lo[0] - ox, x1 = b.hi[0] - ox, y0 = b.lo[1] - oy, y1 = b.hi[1] - oy;
+      const b = placed.get(id), x0 = b.lo[0] - ox - bx, x1 = b.hi[0] - ox - bx, y0 = b.lo[1] - oy - by, y1 = b.hi[1] - oy - by;
       assert.ok(x0 >= square.x - 1e-4 && x1 <= square.x + size + 1e-4 && y0 >= square.y - 1e-4 && y1 <= square.y + size + 1e-4, `${b.name} leaves the ${size} mm area`);
       assert.ok(x0 >= 0 && y0 >= 0 && x1 <= bed && y1 <= depth, `${b.name} leaves the bed`);
       if (printer === 'P1S' || printer === 'X1C') assert.ok(x0 >= 18 - 1e-4 || y0 >= 28 - 1e-4, `${b.name} on the excluded corner`);
@@ -187,7 +187,7 @@ test('the config names system presets and keeps every per-filament list the same
     A1M: '0.20mm Standard @BBL A1M', A1: '0.20mm Standard @BBL A1', P1S: '0.20mm Standard @BBL X1C', P2S: '0.20mm Standard @BBL P2S',
     X1C: '0.20mm Standard @BBL X1C', H2S: '0.20mm Standard @BBL H2S',
   };
-  for (const printer of Object.keys(PRINTERS)) {
+  for (const printer of Object.keys(expected)) {
     for (const parts of [sample(), [block('one', 'bin', 'body', 40, 40)]]) {
       const c = build(parts, { printer }).config, n = c.filament_colour.length;
       assert.equal(c.printer_settings_id, `${PRINTERS[printer].name} 0.4 nozzle`);
@@ -222,6 +222,92 @@ test('plates sit where Studio puts them', () => {
   assert.deepEqual(plateOrigin(3, 4, 'A1M'), [216, -216]);
   assert.deepEqual(plateOrigin(4, 5, 'A1'), [307.2, -307.2]);
   assert.deepEqual(plateOrigin(3, 5, 'H2S'), [0, -384]);
+});
+
+const OTHERS = Object.keys(PRINTERS).filter((id) => PRINTERS[id].maker !== 'Bambu Lab' && id !== 'custom');
+
+test('an OrcaSlicer project names its printer\'s presets and states the bed', () => {
+  assert.equal(OTHERS.length, 21);
+  assert.deepEqual(Object.keys(PRESETS), Object.keys(PRINTERS).filter((id) => id !== 'custom'));
+  for (const printer of OTHERS) {
+    const parts = [...sample(), block('wide', 'bin', 'body', 170, 170)];
+    const r = build(parts, { printer }), c = r.config, preset = PRESETS[printer], { bed, depth = bed } = PRINTERS[printer];
+    assert.equal(c.printer_settings_id, preset.machine);
+    assert.ok(/ 0\.4 [Nn]ozzle|\(0\.4 nozzle\)/.test(preset.machine), preset.machine);
+    assert.equal(c.print_settings_id, preset.process);
+    assert.deepEqual(c.filament_settings_id, c.filament_colour.map(() => preset.filament));
+    const [x, y] = originOf(printer);
+    assert.deepEqual(c.printable_area, [`${x}x${y}`, `${x + bed}x${y}`, `${x + bed}x${y + depth}`, `${x}x${y + depth}`]);
+    assert.ok(+c.printable_height >= 180);
+    // Nothing that could replace the printer's own G-code.
+    assert.ok(!Object.keys(c).some((key) => /gcode/.test(key)));
+    if (c.wipe_tower_x) assert.ok(+c.wipe_tower_x[0] >= x && +c.wipe_tower_x[0] + 35 <= x + bed, `${printer} tower`);
+  }
+  assert.deepEqual(originOf('ad5m'), [-110, -110]);
+});
+
+/** The plates of a zip of plain 3MF files: [{ name, files, objects, items }]. */
+function unpack(bytes) {
+  return Object.entries(unzipSync(bytes)).map(([name, data]) => {
+    const files = Object.fromEntries(Object.entries(unzipSync(data)).map(([n, b]) => [n, strFromU8(b)]));
+    const model = xml(files['3D/3dmodel.model']), resources = one(model, 'resources');
+    return {
+      name, files, objects: all(resources, 'object'), items: all(one(model, 'build'), 'item'),
+      colors: all(one(resources, 'basematerials'), 'base').map((b) => b.attrs.displaycolor),
+      config: all(xml(files['Metadata/Slic3r_PE_model.config']), 'object'),
+    };
+  });
+}
+
+test('one plain 3MF per plate: centred on the bed, one mesh per part with its bodies as volumes', () => {
+  for (const settings of [{ printer: 'mk4s' }, { printer: 'ad5m' }, { printer: 'custom', bed: { w: 300, d: 200 } }, { printer: 'centauri' }]) {
+    const p = normalize(settings), parts = sample(), { plates } = packPlates(parts.map(footprint), { p });
+    const out = unpack(writePlates({ plates, p }));
+    assert.deepEqual(out.map((q) => q.name), plates.map((pl, i) => `${i + 1} ${pl.name}.3mf`));
+    const { bed, depth = bed } = bedOf(p), [bx, by] = originOf(p.printer);
+    out.forEach((file, i) => {
+      for (const f of ['[Content_Types].xml', '_rels/.rels', '3D/3dmodel.model']) assert.ok(file.files[f], f);
+      assert.ok(!file.files['Metadata/project_settings.config'] && !file.files['3D/3dmodel.model'].includes('Application'));
+      assert.deepEqual(file.colors, ['#DCD8CF', '#2F6DB5', '#FFFFFF', '#2F62C9', '#D8322A'], 'the same list in every file');
+      assert.equal(file.objects.length, plates[i].items.length);
+      const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+      file.objects.forEach((object, j) => {
+        const item = file.items[j], info = file.config[j];
+        // placed by their vertices: a transform would move only the first volume in PrusaSlicer
+        assert.equal(item.attrs.transform, undefined);
+        assert.equal(item.attrs.objectid, object.attrs.id);
+        assert.equal(info.attrs.id, object.attrs.id);
+        const m = one(object, 'mesh'), v = all(one(m, 'vertices'), 'vertex').map((q) => [+q.attrs.x, +q.attrs.y, +q.attrs.z]);
+        const triangles = all(one(m, 'triangles'), 'triangle'), volumes = all(info, 'volume');
+        let next = 0;
+        for (const volume of volumes) {
+          const first = +volume.attrs.firstid, last = +volume.attrs.lastid, extruder = +Object.fromEntries(all(volume, 'metadata').map((q) => [q.attrs.key, q.attrs.value])).extruder;
+          assert.equal(first, next);
+          next = last + 1;
+          const own = triangles.slice(first, next);
+          assert.ok(own.every((q) => +q.attrs.p1 === extruder - 1));
+          // each volume on its own is a closed body
+          const used = [...new Set(own.flatMap((q) => [+q.attrs.v1, +q.attrs.v2, +q.attrs.v3]))].sort((a, b) => a - b);
+          mesh({ kids: [{ tag: 'mesh', kids: [
+            { tag: 'vertices', kids: used.map((u) => ({ tag: 'vertex', attrs: { x: v[u][0], y: v[u][1], z: v[u][2] } })) },
+            { tag: 'triangles', kids: own.map((q) => ({ tag: 'triangle', attrs: Object.fromEntries(['v1', 'v2', 'v3'].map((key) => [key, used.indexOf(+q.attrs[key])])) })) },
+          ] }] });
+        }
+        assert.equal(next, triangles.length);
+        const lidded = object.attrs.name.startsWith('Lid');
+        assert.equal(volumes.length, lidded ? 2 : 1);
+        for (const q of v) for (const a of [0, 1]) { lo[a] = Math.min(lo[a], q[a]); hi[a] = Math.max(hi[a], q[a]); }
+      });
+      assert.ok(lo[0] >= bx && lo[1] >= by && hi[0] <= bx + bed && hi[1] <= by + depth, `${file.name} leaves the bed`);
+      // a bed with a reserved area keeps squareOn's place instead of the middle
+      if (p.printer !== 'centauri') assert.ok(Math.abs((lo[0] + hi[0]) / 2 - bx - bed / 2) < 1e-3 && Math.abs((lo[1] + hi[1]) / 2 - by - depth / 2) < 1e-3, `${file.name} is off centre`);
+    });
+  }
+});
+
+test('a custom bed has no project file', () => {
+  const p = normalize({ printer: 'custom' }), { plates } = packPlates(sample().map(footprint), { p });
+  assert.throws(() => write3mf({ plates, p }), /custom/);
 });
 
 test('big parts grow the plates and name a printer that holds them', () => {

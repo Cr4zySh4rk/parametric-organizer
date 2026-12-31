@@ -101,6 +101,7 @@ dd { margin: 0; white-space: pre-line; }
 .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; padding: 0 18px; min-height: 36px; white-space: nowrap; }
 .primary:hover:not(:disabled) { border-color: var(--ink); }
 #printer { min-height: 36px; }
+#download2 { min-height: 32px; }
 #toobig, #switched { font-size: 13px; border-left: 3px solid var(--accent); padding-left: 8px; max-height: 80px; overflow: auto; }
 
 #stage { grid-area: stage; display: flex; flex-direction: column; min-width: 0; min-height: 0; }

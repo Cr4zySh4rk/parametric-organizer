@@ -68,9 +68,9 @@ def wall_xy(g, key):
     return b
 
 
-def download(g):
+def download(g, button='#download'):
     with g.expect_download(timeout=90000) as d:
-        g.click('#download')
+        g.click(button)
     path = d.value.path()
     return d.value.suggested_filename, Path(path).read_bytes()
 
@@ -321,6 +321,76 @@ with sync_playwright() as pw:
     g.wait_for_timeout(700)
     g.screenshot(path=str(SHOTS / 'big-plates.png'))
     g.check('input[name=mode][value=closed]', force=True)
+
+    # other makers' printers
+    groups = g.eval_on_selector_all('#printer optgroup', 'ns => ns.map((n) => n.label)')
+    check(groups[0] == 'Bambu Lab' and groups[-1] == 'Other' and len(groups) == 10, f'printers are grouped by maker ({groups})')
+    check(g.locator('#printer option').count() == 28, 'and there are 27 of them and a custom bed')
+
+    def pick(printer):
+        g.select_option('#printer', printer)
+        settle(g)
+
+    def buttons():
+        return [g.inner_text(b) for b in ('#download', '#download2') if g.is_visible(b)]
+
+    def plate_files(data):
+        z = zipfile.ZipFile(io.BytesIO(data))
+        return [(n, zipfile.ZipFile(io.BytesIO(z.read(n))).namelist()) for n in z.namelist()]
+
+    g.click('#reset')
+    settle(g)
+    check(buttons() == ['Download 3MF'] and not g.is_visible('#printer-note') and not g.is_visible('#bedsize'), 'a Bambu printer has the one button')
+    pick('k1c')
+    check(buttons() == ['3MF project for OrcaSlicer', 'One 3MF per plate (.zip)'], f'a Creality has the project first ({buttons()})')
+    check('Add the Creality K1C in OrcaSlicer' in g.inner_text('#printer-note'), 'and says to add the printer first')
+    name, data = download(g)
+    cfg = json.loads(zipfile.ZipFile(io.BytesIO(data)).read('Metadata/project_settings.config'))
+    check(name.endswith('-k1c.3mf') and cfg['printer_settings_id'] == 'Creality K1C 0.4 nozzle', f'the project is for it ({name})')
+    name, data = download(g, '#download2')
+    files = plate_files(data)
+    check(name.endswith('-k1c-plates.zip') and len(files) == g.evaluate('window.organizerModel.plates.length'), f'the zip has one file a plate ({name})')
+    check(all('3D/3dmodel.model' in names and 'Metadata/project_settings.config' not in names for _, names in files), 'each a plain 3MF')
+    check(g.inner_text('#download2') == 'One 3MF per plate (.zip)' and g.is_enabled('#download'), 'the buttons come back')
+    pick('mk4s')
+    check(buttons() == ['One 3MF per plate (.zip)', '3MF project for OrcaSlicer'], f'a Prusa has the zip first ({buttons()})')
+    name, _ = download(g)
+    check(name.endswith('-mk4s-plates.zip'), f'its main download is the zip ({name})')
+
+    pick('custom')
+    check(buttons() == ['One 3MF per plate (.zip)'] and g.is_visible('#bedw'), 'a custom bed has the zip alone and asks for its size')
+    changes_before = g.evaluate('window.organizerModel.plate.size')
+    number(g, '#bedw', 150)
+    number(g, '#bedd', 160)
+    settle(g)
+    check(changes_before == 180 and g.evaluate('window.organizerModel.plate.size') == 150, 'the plates shrink to the custom bed')
+    name, data = download(g)
+    check(name.endswith('-custom-plates.zip') and plate_files(data), f'and it downloads ({name})')
+    kept = stored(g)
+    check(kept['printer'] == 'custom' and kept['bed'] == {'w': 150, 'd': 160}, 'the bed size is saved')
+
+    # too small: only the same maker's printers are offered instead
+    pick('ad5m')
+    number(g, '#l', 240)
+    number(g, '#w', 230)
+    settle(g)
+    check(g.input_value('#printer') == 'ad5m' and not g.is_visible('#switched') and 'for the Flashforge Adventurer 5M' in g.inner_text('#toobig'), f"a part too big for the maker's bed is said so ({g.inner_text('#toobig') if g.is_visible('#toobig') else ''})")
+    pick('mini')
+    check('This file is set up for the Prusa' in g.inner_text('#switched'), 'a Prusa MINI gives way to a bigger Prusa')
+
+    for scheme, w, h in (('light', 1280, 800), ('dark', 1280, 800), ('light', 390, 844), ('dark', 390, 844)):
+        c = browser.new_context(viewport={'width': w, 'height': h}, color_scheme=scheme, device_scale_factor=1, has_touch=w < 500)
+        c.set_offline(True)
+        s = c.new_page()
+        watch(s)
+        s.goto(URL)
+        settle(s)
+        for printer in ('k1c', 'mk4s', 'custom'):
+            s.select_option('#printer', printer)
+            settle(s)
+            s.screenshot(path=str(SHOTS / f'printer-{printer}-{scheme}-{w}.png'))
+        check(s.evaluate('document.documentElement.scrollWidth') <= w, f'{scheme} {w}: the printer controls fit')
+        c.close()
 
     # gridfinity
     g.click('#reset')
