@@ -22,6 +22,11 @@ const layouts = {
   '1x3': { layout: evenGrid(1, 3) },
   'uneven, corner 10': { size: { l: 180, w: 90, h: 30, corner: 10 }, layout: uneven },
   'mirrored, corner 8': { size: { l: 150, w: 90, h: 20, corner: 8 }, layout: mirrored },
+  'square corners': { size: { corner: 0 }, layout: evenGrid(5, 4) },
+  'corner 14': { size: { corner: 14 }, layout: evenGrid(5, 4) },
+  'corner 20': { size: { l: 160, w: 110, h: 30, corner: 20 }, layout: evenGrid(4, 3) },
+  'corner 20, small bins': { size: { corner: 20 }, layout: evenGrid(5, 4) },
+  'corner 20, one bin': { size: { l: 80, w: 60, h: 25, corner: 20 }, layout: evenGrid(1, 1) },
   'corner 1': { size: { corner: 1 }, layout: evenGrid(3, 2) },
   'corner 4': { size: { corner: 4 }, layout: evenGrid(3, 2) },
   '90 mm wide bin': { size: { l: 93.2, w: 60, h: 30, corner: 1 }, layout: evenGrid(1, 1) },
@@ -67,7 +72,12 @@ test('lids are where expected', () => {
   const count = (n) => lidsOf(built[n]).length;
   assert.deepEqual(['5x4', '1x1', '2x1', '1x3', '90 mm wide bin', 'smallest bins with lids'].map(count), [20, 1, 2, 3, 1, 6]);
   assert.equal(count('uneven, corner 10'), 4);
-  assert.match(built['uneven, corner 10'].parts.notes.join(' '), /too small for a lid.*not printed/);
+  assert.equal(count('square corners'), 20);
+  assert.equal(count('corner 14'), 20);
+  assert.equal(count('corner 20, small bins'), 16);
+  assert.match(built['corner 20, small bins'].parts.notes.join(' '), /too round/);
+  assert.equal(count('corner 20'), 12);
+  assert.match(built['uneven, corner 10'].parts.notes.join(' '), /left open.*not printed/);
   const turns = new Set(Object.values(built).flatMap(lidsOf).map((l) => l.joint.axis.slice(0, 2).map(Math.round).join()));
   assert.equal(turns.size, 4, 'all four hinge sides are covered');
   const small = build({ size: { l: 60, w: 40 }, layout: evenGrid(5, 4) });

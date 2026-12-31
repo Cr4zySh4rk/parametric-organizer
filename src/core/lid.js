@@ -21,6 +21,7 @@ export function lidFit({ w, d, opening, rl = 0, rr = 0, tabX = 0 }) {
   const yo = d - BACK;                                                        // hinge line to the front face
   const bumpAt = round(hand) ? Math.max(BUMP_AT, round(hand) + 1.3) : BUMP_AT; // behind the round, on the straight wall
   if (yo - bumpAt < 5) return null;
+  if (Math.max(rl, rr) > yo - 1.6) return null;                             // the round would reach the hinge
   return {
     w, d, opening, rl, rr, tabX, hand, round, yo, bumpAt,
     half: w / 2 - GAP, front: yo - GAP,

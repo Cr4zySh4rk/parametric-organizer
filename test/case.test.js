@@ -37,6 +37,8 @@ const CASES = {
   '60x40x15': organizer(60, 40, 15), '100x70x23': organizer(100, 70, 23), '160x110x40': organizer(160, 110, 40),
   '170x60x70': organizer(170, 60, 70), '250x180x60': organizer(250, 180, 60), '290x200x40': organizer(290, 200, 40),
   'smallest': organizer(40, 30, 12, { corner: 10 }), 'sharp corners': organizer(120, 80, 30, { corner: 1 }),
+  'square corners': organizer(120, 80, 30, { corner: 0 }), 'square, small': organizer(60, 40, 23, { corner: 0 }), 'square, big': organizer(290, 200, 40, { corner: 0 }),
+  'corner 14': organizer(100, 70, 23, { corner: 14 }), 'corner 20': organizer(160, 110, 40, { corner: 20 }), 'corner 20, small': organizer(60, 40, 23, { corner: 20 }),
   'gridfinity 1x1': gridfinity(1, 1), 'gridfinity 3x2': gridfinity(3, 2), 'gridfinity 4x4': gridfinity(4, 4), 'gridfinity 6x6x14': gridfinity(6, 6, 14),
 };
 

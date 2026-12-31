@@ -155,7 +155,9 @@ export function buildOrganizer(k, p, content, text) {
   for (const [i, o] of list.entries()) {
     o.n = i + 1;
     o.lid = o.bin.lid && !o.plan.isEmpty() ? hingeFor(k, o) : null;
-    if (p.lids && o.bin.lid && !o.lid) notes.push(`Bin ${o.n} is too small for a lid (it needs ${MIN_OPENING} x ${MIN_OPENING} mm clear), so it is left open.`);
+    if (p.lids && o.bin.lid && !o.lid) notes.push(Math.min(o.bin.w, o.bin.d) >= MIN_OPENING && o.radii.some((r) => r > 0)
+      ? `Bin ${o.n} is left open: the organizer's corner is too round there for a lid. Use a smaller corner radius or a bigger bin.`
+      : `Bin ${o.n} is too small for a lid (it needs ${MIN_OPENING} x ${MIN_OPENING} mm clear), so it is left open.`);
   }
   alignRows(k, list);
   const hinged = list.filter((o) => o.lid).map((o) => o.lid);

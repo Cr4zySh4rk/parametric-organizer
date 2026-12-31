@@ -12,14 +12,14 @@ export const PRINTERS = {
   H2S: { name: 'Bambu Lab H2S', bed: 340, depth: 320 },
 };
 export const LIMITS = {
-  l: [40, 290], w: [30, 290], h: [12, 120], corner: [1, 10], floor: [0.8, 3], bin: [8, 280],
+  l: [40, 290], w: [30, 290], h: [12, 120], corner: [0, 20], floor: [0.8, 3], bin: [8, 280],
   cols: [1, 6], rows: [1, 6], units: [2, 14], textSize: [2, 12], depth: [0.4, 0.8], play: [0.1, 0.6], lidH: [18, 30],
 };
 
 export const DEFAULTS = {
   v: 1,
   mode: 'organizer',                       // 'organizer' or 'gridfinity'
-  size: { l: 100, w: 70, h: 23, corner: 8, floor: 0.8 }, // outside of the organizer, mm; l runs along X, the front is -Y
+  size: { l: 100, w: 70, h: 23, corner: 8, floor: 0.8 }, // corner 0 is square; outside of the organizer, mm; l runs along X, the front is -Y
   layout: evenGrid(5, 4),                  // organizer mode: see layout.js
   grid: { cols: 3, rows: 2, units: 4, bins: null }, // gridfinity mode, in 42 mm squares and 7 mm height units; bins null = all 1 x 1
   lids: true,                              // snap-on hinged lid for each bin that is big enough

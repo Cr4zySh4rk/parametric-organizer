@@ -152,6 +152,9 @@ function number(input, lo, hi, apply) {
 }
 for (const [id, group, key, [lo, hi]] of numbers) number($(id), lo, hi, (v) => store.edit((p) => { p[group][key] = v; }, id));
 
+$('corner-slide').oninput = () => store.edit((p) => { p.size.corner = $('corner-slide').valueAsNumber; }, 'corner');
+$('corner-slide').onchange = () => store.seal();
+
 const check = (id, apply) => $(id).addEventListener('change', () => store.edit((p) => apply(p, $(id).checked)));
 check('gf', (p, v) => { p.mode = v ? 'gridfinity' : 'organizer'; });
 check('lids', (p, v) => { p.lids = v; });
@@ -211,6 +214,7 @@ function put(id, value) {
 function sync() {
   const p = store.p, gf = p.mode === 'gridfinity';
   for (const [id, group, key] of numbers) if (id !== 'tsize') put(id, p[group][key]);
+  put('corner-slide', p.size.corner);
   $('gf').checked = gf;
   $('size-org').hidden = gf; $('size-gf').hidden = !gf;
   $('gfmm').textContent = `${size3(p.grid.cols * GF.pitch, p.grid.rows * GF.pitch, p.grid.units * GF.unitH)} of bins: 42 mm squares, 7 mm height units.`;

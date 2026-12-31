@@ -40,8 +40,8 @@ function layout(p, content) {
   // how far the content stands above the base's rim, to lift it out by
   const grip = Math.min(10, Math.max(8, h - 6));
   const zs = Math.max(MIN_ZS, T + h - grip), rise = zs + grip - h - T;
-  // round corners follow the content; a short side takes less, so that the latch and hinge still sit on flat wall
-  const roundR = Math.max(6, Math.min(11.5, content.corner + c + T, (long + 2 * T - 31) / 2));
+  // round corners follow the content, never under 6, which the lid's wide bevel needs; a short side takes less, so that the latch and hinge still sit on flat wall
+  const roundR = Math.max(6, Math.min(22.5, content.corner + c + T, (long + 2 * T - 31) / 2));
   const inR = Math.min(roundR - T, content.corner + c);
   // a content much sharper than the case's corner needs a little more depth all round, to leave 1.2 of wall there
   const extra = Math.max(0, roundR - T - inR - (roundR - 1.2 - inR) / S2);
