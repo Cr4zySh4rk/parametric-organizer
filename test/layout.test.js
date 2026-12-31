@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evenGrid, splitBin, removeBin, setBinSize, moveWall, walls, resolveTree, cleanGrid, mergeGrid, splitGrid } from '../src/core/layout.js';
+import { evenGrid, splitBin, removeBin, setBinSize, moveWall, walls, resolveTree, cleanGrid, mergeGrid, splitGrid, joinBins } from '../src/core/layout.js';
 import { normalize, resolve, plateFor, DEFAULTS } from '../src/core/params.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);
@@ -54,4 +54,31 @@ test('plates grow only when a part needs it', () => {
   assert.equal(plateFor(normalize({ printer: 'P2S' }), 215).printer, 'P2S');
   assert.equal(plateFor(p, 300).printer, 'H2S');
   assert.equal(plateFor(p, 330).fits, false);
+});
+test('organizer bins join into bigger ones and the rest stay put', () => {
+  const W = 96.8, D = 66.8, T = 1.6, all = (t) => resolveTree(t, W, D, T), tree = evenGrid(5, 4, ['M2']), before = all(tree);
+  const area = (a, b) => ({ x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) });
+  // 2 x 2 in the middle of the grid
+  const t1 = joinBins(tree, area(before[6], before[12]), W, D, T), after = all(t1);
+  assert.equal(after.length, 17);
+  const big = after.find((b) => b.w > 30);
+  near(big.w, 2 * before[0].w + T); near(big.d, 2 * before[0].d + T);
+  for (const b of after) if (b !== big) { const was = before.find((q) => q.id === b.id); for (const k of ['x', 'y', 'w', 'd']) assert.ok(Math.abs(b[k] - was[k]) < 1e-6, `${b.id} ${k}`); }
+  // a second one beside it, then one that grows to swallow both
+  const t2 = joinBins(t1, area(before[3], before[9]), W, D, T);
+  assert.equal(all(t2).length, 14);
+  // labels survive, and a label wins over a blank
+  assert.equal(all(joinBins(tree, area(before[0], before[1]), W, D, T)).find((b) => b.label).label, 'M2');
+  assert.equal(all(joinBins(tree, { x0: -W, x1: W, y0: -D, y1: D }, W, D, T)).length, 1);
+  // four bins around a fifth lock each other in: refused, not mangled
+  let p = evenGrid(3, 3); const b = all(p), at = (i, j) => area(b[i], b[j]);
+  for (const [i, j] of [[0, 1], [2, 5], [7, 8]]) { p = joinBins(p, at(i, j), W, D, T); assert.ok(p); }
+  assert.equal(joinBins(p, at(3, 6), W, D, T), null);
+  // random joins never lose space or overlap
+  for (let n = 0; n < 200; n++) {
+    let q = evenGrid(1 + n % 6, 1 + n % 5);
+    for (let i = 0; i < 4; i++) { const l = all(q), [c, d] = [l[Math.floor(Math.random() * l.length)], l[Math.floor(Math.random() * l.length)]]; q = joinBins(q, area(c, d), W, D, T) ?? q; }
+    const l = all(q), walled = l.reduce((s, r) => s + (r.w + T) * (r.d + T), 0);
+    assert.ok(Math.abs(walled - (W + T) * (D + T)) < 1e-6, 'space adds up');
+  }
 });

@@ -8,7 +8,7 @@ Or download [`docs/index.html`](docs/index.html) and double-click it. It is one 
 
 ## What it makes
 
-- **Organizer:** set the outside length, width, height and corner radius (0 for square corners). Split any bin, drag any wall, or type a bin's exact width and depth. Bins can all be different.
+- **Organizer:** set the outside length, width, height and corner radius (0 for square corners). Drag across bins to join them into a bigger one, split any bin, drag any wall, or type a bin's exact width and depth. Bins can all be different.
 - **Snap-on lids:** each bin of at least 14 x 14 mm gets a hinged lid that clicks shut.
 - **Gridfinity:** turn on "Make compatible with Gridfinity" and every bin becomes its own part on 42 mm squares, with a baseplate built into the case floor.
 - **Rugged case:** sized around the organizer, with ribs, hinges and lever latches. Small ribs keep the organizer from rattling, and it stands above the rim so that you can lift it out.

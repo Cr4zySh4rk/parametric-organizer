@@ -1,6 +1,6 @@
 // The bin plan seen from above, front at the bottom: the main editor for the layout. Drawn in mm.
 import { resolve, GF } from '../core/params.js';
-import { walls, moveWall, mergeGrid } from '../core/layout.js';
+import { walls, moveWall, mergeGrid, joinBox, joinBins } from '../core/layout.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, text) => {
@@ -14,7 +14,7 @@ export const mm = (v) => String(Math.round(v * 10) / 10);
 const outline = (x, y, w, d, [fl, fr, br, bl]) => `M${x + bl} ${y}h${w - bl - br}a${br} ${br} 0 0 1 ${br} ${br}v${d - br - fr}a${fr} ${fr} 0 0 1 ${-fr} ${fr}h${fr + fl - w}a${fl} ${fl} 0 0 1 ${-fl} ${-fl}v${fl + bl - d}a${bl} ${bl} 0 0 1 ${bl} ${-bl}z`;
 const MIN = 8;
 
-export function makePlan(svg, store, onSelect) {
+export function makePlan(svg, store, onSelect, onStuck = () => {}) {
   let selected = null, drag = null, content = null, scale = 1;
   const bins = () => content.bins;
   const clear = () => ({ t: content.wall, w: content.l - 2 * content.wall, d: content.w - 2 * content.wall });
@@ -66,6 +66,7 @@ export function makePlan(svg, store, onSelect) {
         out.push(hit);
       }
       if (drag?.key) out.push(...tags(px));
+      if (drag?.join?.ids.length > 1) { const { x0, y0, x1, y1 } = drag.join; out.push(el('rect', { class: 'join', x: x0, y: -y1, width: x1 - x0, height: y1 - y0, rx: 1 })); }
     }
     out.push(el('text', { class: 'mm', x: 0, y: w / 2 + px(13), 'font-size': px(11) }, 'Front'));
     svg.replaceChildren(...out);
@@ -121,8 +122,10 @@ export function makePlan(svg, store, onSelect) {
     else if (gf) { const c = cell(pos); drag = { c, box: [...c, ...c] }; }
     else {
       const id = e.target.dataset.id;
-      if (id) select(id);
-      return;
+      if (!id) return;
+      select(id);
+      const b = bins().find((q) => q.id === id);
+      drag = { bin: { x0: b.x - b.w / 2, x1: b.x + b.w / 2, y0: b.y - b.d / 2, y1: b.y + b.d / 2 }, join: null };
     }
     e.preventDefault();
     svg.setPointerCapture(e.pointerId);
@@ -134,6 +137,14 @@ export function makePlan(svg, store, onSelect) {
     if (drag.c) {
       const c = cell(pos);
       drag.box = [Math.min(c[0], drag.c[0]), Math.min(c[1], drag.c[1]), Math.max(c[0], drag.c[0]), Math.max(c[1], drag.c[1])];
+      draw();
+      return;
+    }
+    if (drag.bin) {
+      // dragging from one bin over others joins them, once the pointer is well inside the next one
+      const q = drag.bin, near = (v, lo, hi) => (v > hi ? Math.max(hi, v - 2) : v < lo ? Math.min(lo, v + 2) : v);
+      const x = near(pos[0], q.x0, q.x1), y = near(pos[1], q.y0, q.y1);
+      drag.join = joinBox(bins(), { x0: Math.min(q.x0, x), x1: Math.max(q.x1, x), y0: Math.min(q.y0, y), y1: Math.max(q.y1, y) });
       draw();
       return;
     }
@@ -149,10 +160,39 @@ export function makePlan(svg, store, onSelect) {
       const [a, b, c, e] = d.box;
       if (a !== c || b !== e) store.edit((p) => { p.grid.bins = mergeGrid(p.grid, a, b, c, e); });
       select(holding(...d.c).id);
-    } else { store.seal(); draw(); }
+    } else if (d.bin) { if (d.join?.ids.length > 1) join(d.join); else draw(); } else { store.seal(); draw(); }
   };
   svg.addEventListener('pointerup', end);
-  svg.addEventListener('pointercancel', end);
+  svg.addEventListener('pointercancel', () => { if (drag?.bin) drag.join = null; end(); });
+
+  /** Joins the organizer's bins in a box into one and selects it. */
+  function join(box) {
+    const { t, w, d } = clear(), made = joinBins(store.p.layout, box, w, d, t);
+    if (!made) { draw(); onStuck(); return; }
+    store.edit((p) => { p.layout = made; });
+    const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+    select(bins().find((b) => Math.abs(b.x - cx) < b.w / 2 && Math.abs(b.y - cy) < b.d / 2)?.id ?? selected);
+  }
+
+  /** The box that joining the selected bin with what lies in one direction would fill, or null at the edge. */
+  function toward([dx, dy]) {
+    const b = bins().find((q) => q.id === selected);
+    if (!b) return null;
+    if (b.unit) {
+      const { c, r, cw, rh } = b.unit, g = store.p.grid, box = [c + Math.min(0, dx), r + Math.min(0, dy), c + cw - 1 + Math.max(0, dx), r + rh - 1 + Math.max(0, dy)];
+      return box[0] < 0 || box[1] < 0 || box[2] >= g.cols || box[3] >= g.rows ? null : box;
+    }
+    const far = content.wall + 1, box = { x0: b.x - b.w / 2 + Math.min(0, dx) * far, x1: b.x + b.w / 2 + Math.max(0, dx) * far, y0: b.y - b.d / 2 + Math.min(0, dy) * far, y1: b.y + b.d / 2 + Math.max(0, dy) * far };
+    const j = joinBox(bins(), box);
+    return j.ids.length > 1 ? j : null;
+  }
+  function joinToward(dir) {
+    const box = toward(dir), b = bins().find((q) => q.id === selected);
+    if (!box) return;
+    if (!b.unit) { join(box); return; }
+    store.edit((p) => { p.grid.bins = mergeGrid(p.grid, ...box); });
+    select(holding(b.unit.c, b.unit.r).id);
+  }
 
   svg.addEventListener('keydown', (e) => {
     const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
@@ -166,16 +206,7 @@ export function makePlan(svg, store, onSelect) {
     }
     const b = bins().find((q) => q.id === selected);
     if (!b) return;
-    if (e.shiftKey && b.unit) {
-      const { c, r, cw, rh } = b.unit, g = store.p.grid;
-      const c0 = Math.max(0, c + Math.min(0, dir[0])), r0 = Math.max(0, r + Math.min(0, dir[1]));
-      const c1 = Math.min(g.cols - 1, c + cw - 1 + Math.max(0, dir[0])), r1 = Math.min(g.rows - 1, r + rh - 1 + Math.max(0, dir[1]));
-      if (c0 !== c || r0 !== r || c1 !== c + cw - 1 || r1 !== r + rh - 1) {
-        store.edit((p) => { p.grid.bins = mergeGrid(p.grid, c0, r0, c1, r1); });
-        select(holding(c, r).id);
-      }
-      return;
-    }
+    if (e.shiftKey) { joinToward(dir); return; }
     // nearest bin in that direction, preferring ones straight ahead
     const score = (q) => {
       const dx = q.x - b.x, dy = q.y - b.y, ahead = dx * dir[0] + dy * dir[1], aside = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]);
@@ -187,5 +218,5 @@ export function makePlan(svg, store, onSelect) {
   });
 
   new ResizeObserver(() => { if (content) draw(); }).observe(svg.parentElement);
-  return { draw, select, get selected() { return bins().find((b) => b.id === selected); }, get content() { return content; } };
+  return { draw, select, joinToward, canJoin: (dir) => !!toward(dir), get selected() { return bins().find((b) => b.id === selected); }, get content() { return content; } };
 }

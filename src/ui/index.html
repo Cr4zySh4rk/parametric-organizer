@@ -101,6 +101,10 @@
         <label class="field">Inside depth<span class="unit"><input type="number" id="bd" step="0.5">mm</span></label>
       </div>
       <p class="hint" id="binhint"></p>
+      <div class="row joinrow" role="group" aria-label="Join this bin with the one beside it">
+        <span>Join with</span>
+        <button type="button" id="join-left">Left</button><button type="button" id="join-right">Right</button><button type="button" id="join-back">Back</button><button type="button" id="join-front">Front</button>
+      </div>
       <div class="row" id="org-actions">
         <button type="button" id="splitx">Split side by side</button>
         <button type="button" id="splity">Split front to back</button>

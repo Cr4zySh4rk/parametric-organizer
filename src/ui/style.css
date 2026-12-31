@@ -135,3 +135,5 @@ dd { margin: 0; white-space: pre-line; }
   button, select, input[type=number], input[type=text] { min-height: 36px; }
   input, select, textarea, .field :is(input, select, textarea) { font-size: 16px; }
 }
+.joinrow { align-items: center; }
+.joinrow span { color: var(--dim, inherit); font-size: 13px; margin-right: 4px; }

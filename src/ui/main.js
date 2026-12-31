@@ -10,7 +10,7 @@ const slug = (f) => f.toLowerCase().replaceAll(' ', '-');
 
 const view = makeView($('gl'), $('platenames'));
 const store = makeStore(() => { sync(); rebuild(); });
-const plan = makePlan($('plan'), store, () => syncBin());
+const plan = makePlan($('plan'), store, () => syncBin(), () => withMessage(() => {}, 'These bins can’t be joined, because the walls around them would interlock. Join or split a neighbour first.', false));
 
 // ---- the worker ----------------------------------------------------------
 
@@ -186,6 +186,8 @@ for (const [id, dir] of [['bw', 'x'], ['bd', 'y']]) {
 }
 for (const [id, dir] of [['splitx', 'x'], ['splity', 'y']]) $(id).onclick = () => store.edit((p) => { p.layout = splitBin(p.layout, plan.selected.id, dir); });
 $('remove').onclick = () => store.edit((p) => { p.layout = removeBin(p.layout, plan.selected.id); });
+const JOINS = { left: [-1, 0], right: [1, 0], back: [0, 1], front: [0, -1] };
+for (const [id, dir] of Object.entries(JOINS)) $(`join-${id}`).onclick = () => plan.joinToward(dir);
 $('unmerge').onclick = () => store.edit((p) => { p.grid.bins = splitGrid(p.grid, plan.selected.id); });
 $('evengrid').onclick = () => {
   const [w, d, t] = inner(), fits = (v, room) => Math.max(1, Math.min(20, Math.floor((room + t) / (LIMITS.bin[0] + t)), Math.round(v) || 1));
@@ -220,7 +222,7 @@ function sync() {
   $('gfmm').textContent = `${size3(p.grid.cols * GF.pitch, p.grid.rows * GF.pitch, p.grid.units * GF.unitH)} of bins: 42 mm squares, 7 mm height units.`;
   $('lids').checked = p.lids;
   $('even').hidden = gf;
-  $('planhint').textContent = gf ? 'Drag across squares to join them into one bin. Shift and arrow keys do the same.' : 'Click a bin to select it. Drag a wall to move it.';
+  $('planhint').textContent = gf ? 'Drag across squares to join them into one bin. Shift and arrow keys do the same.' : 'Drag across bins to join them into one bigger bin. Drag a wall to move it. Shift and arrow keys join too.';
   for (const r of radios('style')) r.checked = r.value === p.text.style;
   $('stylehint').textContent = HINTS[p.text.style];
   $('tcolor').checked = p.text.color;
@@ -264,6 +266,7 @@ function syncBin() {
     $('splity').disabled = (b.d - t) / 2 < LIMITS.bin[0];
     $('remove').disabled = plan.content.bins.length < 2;
   } else $('unmerge').disabled = b.unit.cw * b.unit.rh === 1;
+  for (const [id, dir] of Object.entries(JOINS)) $(`join-${id}`).disabled = !plan.canJoin(dir);
   $('binhint').textContent = why;
   $('binlid').checked = b.lid;
   $('binlid').disabled = !p.lids;

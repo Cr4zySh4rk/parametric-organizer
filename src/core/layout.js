@@ -130,6 +130,46 @@ export function walls(tree, w, d, t) {
   return out;
 }
 
+/** The box around every bin that a box touches, grown until it cuts through none: { x0, y0, x1, y1, ids }. */
+export function joinBox(bins, box) {
+  let { x0, y0, x1, y1 } = box, hit = [], n = -1;
+  const E = 0.01;
+  while (n !== hit.length) {
+    n = hit.length;
+    hit = bins.filter((b) => b.x - b.w / 2 < x1 - E && b.x + b.w / 2 > x0 + E && b.y - b.d / 2 < y1 - E && b.y + b.d / 2 > y0 + E);
+    for (const b of hit) { x0 = Math.min(x0, b.x - b.w / 2); x1 = Math.max(x1, b.x + b.w / 2); y0 = Math.min(y0, b.y - b.d / 2); y1 = Math.max(y1, b.y + b.d / 2); }
+  }
+  return { x0, y0, x1, y1, ids: hit.map((b) => b.id) };
+}
+
+/** Rebuilds the tree from boxes with walls of `t` between them, or null if no straight wall runs right across some part. */
+function treeFromBoxes(boxes, t) {
+  if (boxes.length === 1) return boxes[0].node;
+  for (const [split, lo, hi] of [['y', 'y0', 'y1'], ['x', 'x0', 'x1']]) {
+    const groups = [];
+    let end = -Infinity;
+    for (const b of [...boxes].sort((p, q) => p[lo] - q[lo])) {
+      if (b[lo] > end + t - 0.01) groups.push([]);
+      groups.at(-1).push(b);
+      end = Math.max(end, b[hi]);
+    }
+    if (groups.length < 2) continue;
+    const parts = groups.map((g) => ({ size: Math.max(...g.map((b) => b[hi])) - Math.min(...g.map((b) => b[lo])), node: treeFromBoxes(g, t) }));
+    return parts.every((q) => q.node) ? { split, parts } : null;
+  }
+  return null;
+}
+
+/** Joins every bin that the box touches into one, growing to whole bins; the others stay as they are. Null if that can't be laid out. */
+export function joinBins(tree, box, w, d, t) {
+  const bins = resolveTree(tree, w, d, t), { ids, ...b } = joinBox(bins, box);
+  if (ids.length < 2) return tree;
+  const kept = ids.map((id) => find(tree, id).node), first = kept.find((n) => n.label) ?? kept[0];
+  const boxes = bins.filter((q) => !ids.includes(q.id)).map((q) => ({ x0: q.x - q.w / 2, x1: q.x + q.w / 2, y0: q.y - q.d / 2, y1: q.y + q.d / 2, node: copy(find(tree, q.id).node) }));
+  const made = treeFromBoxes([...boxes, { ...b, node: copy(first) }], t);
+  return made && cleanTree(made);
+}
+
 // ---- Gridfinity: bins [{ id, label, lid, c, r, cw, rh }] on squares; c, r is the front-left square. ----
 export function cleanGrid({ cols, rows, bins }) {
   const used = new Set(), ids = new Set(), out = [];

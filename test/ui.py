@@ -123,6 +123,41 @@ with sync_playwright() as pw:
     check(g.locator('#plan .bin').count() == 8, 'split adds a bin')
     changes(g, 'remove', lambda: g.click('#remove'))
     check(g.locator('#plan .bin').count() == 7, 'remove takes a bin away')
+
+    # joining: drag over a 2 x 2 block of an even grid, then with the buttons, then split it back by undo
+    def nbins():
+        return g.locator('#plan path.bin').count()
+
+    def middle(i):
+        b = g.locator('#plan path.bin').nth(i).bounding_box()
+        return b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
+
+    number(g, '#ex', 5)
+    number(g, '#ey', 4)
+    g.click('#evengrid')
+    settle(g)
+    check(nbins() == 20, f'even grid of 20 ({nbins()})')
+    g.locator('#plan').scroll_into_view_if_needed()
+
+    def drag_join():
+        (x0, y0), (x1, y1) = middle(6), middle(12)
+        g.mouse.move(x0, y0)
+        g.mouse.down()
+        g.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, steps=4)
+        g.mouse.move(x1, y1, steps=4)
+        g.screenshot(path=str(SHOTS / 'join.png'))
+        g.mouse.up()
+    changes(g, 'drag across four bins joins them', drag_join)
+    check(nbins() == 17, f'20 bins became 17 ({nbins()})')
+    x, y = middle(0)
+    g.mouse.move(x, y)
+    g.mouse.down()
+    g.mouse.move(x + 3, y + 2)
+    g.mouse.up()
+    check(nbins() == 17, 'a small slip while clicking joins nothing')
+    changes(g, 'join with the bin on the right', lambda: g.click('#join-right'))
+    check(nbins() == 16, f'one fewer ({nbins()})')
+    check(g.is_disabled('#join-front') and g.is_disabled('#join-left'), 'no joining past the edge')
     changes(g, 'lid on this bin', lambda: g.click('#binlid'))
     g.click('#binlid')
     changes(g, 'snap-on lids', lambda: g.click('#lids'))
