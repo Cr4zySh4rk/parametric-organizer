@@ -6,6 +6,7 @@ import { platePockets } from './gridfinity.js';
 
 const T = 1.6, RIB = 2.8, SLOPE = 8, KR = 3.2, RIB_W = 9, S2 = Math.SQRT2;
 const HOLE = 2.12, UP_HOLE = 2.15;                          // filament holes: lying down, standing up
+const HINGE_MID = 7.4, HINGE_GAP = 0.1;                      // the lid's knuckle fills the base's gap but for this each side, so it can't shift sideways
 const HINGE_HALF = 17.4, HINGE_ROOM = 18, LATCH_HALF = 19.4; // half lengths along the long side
 const LATCH_W = 28, LUG_W = 5;
 // The snap: shut, the hook's axle hangs THROW below the lever's pivot and PAST inside it, so that closing first stretches the hook
@@ -181,7 +182,7 @@ export function shell(k, d) {
   for (const y of hingeYs) {
     lid = lid.add(box(PIN_X + 2.5, y - 17.5, zs, PIN_X + 5.5, y + 17.5, zs + Math.min(8, height - SLOPE - zs)))
       .subtract(k.alongY(k.circle(2 * KR + 0.8, PIN_X, zs, SEG), y - HINGE_ROOM, y + HINGE_ROOM))
-      .add(k.alongY(knuckle(k, PIN_X, zs, -T - RIB + 1, 1), y - 7.15, y + 7.15))
+      .add(k.alongY(knuckle(k, PIN_X, zs, -T - RIB + 1, 1), y - HINGE_MID + HINGE_GAP, y + HINGE_MID - HINGE_GAP))
       .subtract(k.alongY(tear(k, HOLE, PIN_X, zs, -1), y - 8, y + 8));
   }
   // each hook drops into a pocket in the band, backed by a pad inside

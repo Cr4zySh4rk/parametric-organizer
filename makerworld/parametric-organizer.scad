@@ -793,7 +793,7 @@ module lid_shell() {
         for (y = HINGE_YS) along_y(y - HINGE_ROOM, y + HINGE_ROOM) translate([PIN_X, ZS]) circle(d = 2 * KR + 0.8, $fn = 64);
       }
       for (y = HINGE_YS) difference() {
-        along_y(y - 7.15, y + 7.15) knuckle(PIN_X, ZS, -T - RIB + 1, 1);
+        along_y(y - 7.3, y + 7.3) knuckle(PIN_X, ZS, -T - RIB + 1, 1);  // 0.1 from the base's knuckles each side, so the lid can't shift sideways
         along_y(y - 8, y + 8) tear(AXLE, PIN_X, ZS, -1);
       }
       // each hook drops into a pocket in the band, backed by a pad inside

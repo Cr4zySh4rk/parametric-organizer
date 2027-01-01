@@ -14,7 +14,7 @@ Open it in the customizer, set the size and the bins, and it makes:
 
 Trays, lids, case and latches are kept on separate plates.
 
-**The first photo** shows my own print: the tray and engraved lids in a clear box with 100 x 69.6 mm of space inside. The other pictures are renders.
+The photos show my own prints: a small case with a four-bin tray, and a 20-bin tray with engraved labels that I keep in a clear box. The blue pictures are renders of other sizes.
 
 ### Setting up the bins
 
@@ -43,7 +43,7 @@ If the latch is too stiff or too soft, change `latch snap` and print only the ho
 - No supports
 - 3 walls for the tray and case
 - 100 % infill for the bin lids
-- 4 walls and 100 % infill for the latch levers and hooks
+- 4 walls and 100 % infill for the latch levers and hooks, and a brim for the hooks
 
 ### Assembly
 
@@ -53,7 +53,7 @@ If the latch is too stiff or too soft, change `latch snap` and print only the ho
 
 ### What has been tested
 
-I have printed and refined the tray, the lid hinge and the snap. The case's hinges and latch come from a bigger case that I printed for my RC car. The newest version of the resized case, with a latch that snaps shut and locks under the lid and a lighter tray fit, has not been printed yet, so print a small one first and tell me how it fits.
+I have printed and refined the tray, the bin lids, the case and its latch, as in the photos. Since those prints I have only made the middle of the case lid's hinge slightly longer, to take out a little sideways play. I have not printed the Gridfinity bins or the larger cases, so start with a small one and tell me how it goes.
 
 Gridfinity is by Zack Freedman.
 

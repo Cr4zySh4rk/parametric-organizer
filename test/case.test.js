@@ -114,6 +114,9 @@ for (const [name, raw] of Object.entries(CASES)) {
     const caught = [2, 4, 6, 8, 10].map((deg) => overlap(swing(hooks[0], axle, OUT * deg).translate([0, 0, 1]), lid));
     assert.ok(Math.max(...caught) > 1, `the hook slips off: ${caught}`);
 
+    // the lid can't shift along its hinge: free where it is, caught by the base's knuckles 0.15 to either side
+    assert.ok(overlap(lid, base) < 0.05 && [-0.15, 0.15].every((x) => overlap(lid.translate([x, 0, 0]), base) > 1), 'sideways play at the hinge');
+
     // nothing stands out below the base's bevelled foot
     const low = base.boundingBox(), skirt = base.slice(low.min[2] + 0.2).bounds(), wall = base.slice(low.min[2] + 1).bounds();
     for (const i of [0, 1]) assert.ok(wall.min[i] - skirt.min[i] < -0.75 && wall.max[i] - skirt.max[i] > 0.75, 'the foot tapers all round');
