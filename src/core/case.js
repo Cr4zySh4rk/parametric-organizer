@@ -167,9 +167,11 @@ export function shell(k, d) {
   const inner = height - SLOPE - (S2 - 1) * T;              // where the inside starts to slope
   const block = k.stack([[rr(T + RIB), zs], [rr(T + RIB), height - SLOPE], [rr(T + RIB - SLOPE), height]]);
   const hollow = k.stack([[rr(RIB), zs - 1], [rr(RIB), inner], [rr(T + RIB - SLOPE - (S2 - 1) * T), height - T]]);
-  const blocks = tabs(T + RIB - SLOPE - 2.5, 1.2, height, inner);
+  // they end like the base's ribs: in one 45 degree cut, as deep as the one at the foot, that meets the flat face
+  const cut = 2.4 + RIB, crown = k.stack([[rr(T + RIB), zs], [rr(T + RIB), height - cut], [rr(T + RIB - cut), height]]);
+  const ribbed = tabs(T + RIB - SLOPE - 2.5, 1.2, height + 2, inner), blocks = ribbed && ribbed.intersect(crown);
   // flat: the inside ends there in one plain face
-  let lid = block.add(blocks).subtract(d.flat ? hollow.trimByPlane([0, 0, -1], -d.flat) : hollow);
+  let lid = all([block, blocks]).subtract(d.flat ? hollow.trimByPlane([0, 0, -1], -d.flat) : hollow);
   const backX = rimX - GROOVE - 2, catchZ = zs + CATCH;
   for (const y of hingeYs) {
     lid = lid.add(box(PIN_X + 2.5, y - 17.5, zs, PIN_X + 5.5, y + 17.5, zs + Math.min(8, height - SLOPE - zs)))

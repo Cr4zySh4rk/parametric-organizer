@@ -22,10 +22,11 @@ test('the reference sizes give the reference parts', async (t) => {
   const mine = shell(k, shellDims({ inX: 120.6, inY: 214.6, height: 79.5, lidH: 20, roundR: 10 }));
   // the base without the reference's car, transmitter and camera fittings: the inside above the floor, and the magnet pocket
   const fittings = k.up(k.rrect(120.6, 214.6, 8.4, 60.3, 107.3), 100, 1.4).add(k.Manifold.cylinder(2, 7, 7, 48).translate([12.5, 100.8, 0.4]));
-  // changed on purpose: the ribs' ends at the foot, and the hook's tooth with its ridge in the lid
+  // changed on purpose: the ribs' ends at the foot and on the lid, and the hook's tooth with its ridge in the lid
+  const grown = (out) => k.rrect(120.6 + 2 * out, 214.6 + 2 * out, 8.4 + out, 60.3, 107.3);
   const changed = {
     base: fittings.add(k.box(-20, -20, -1, 150, 240, 5.4)),
-    lid: k.union([37.3, 177.3].map((y) => k.box(118, y - 9, 63, 128, y + 9, 72))),
+    lid: k.box(-20, -20, 58, 150, 240, 90).subtract(k.stack([[grown(4.4), 57], [grown(4.4), 71.5], [grown(-3.6), 79.5]])).add(k.union([37.3, 177.3].map((y) => k.box(118, y - 9, 63, 128, y + 9, 72)))),
     hook: k.box(-10, -20, 22, 10, 20, 28),
   };
   for (const [name, file] of [['base', 'base'], ['lid', 'lid'], ['lever', 'lever_a'], ['hook', 'hook_a']]) {

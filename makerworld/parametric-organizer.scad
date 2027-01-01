@@ -774,7 +774,11 @@ module lid_shell() {
           difference() {
             union() {
               rr_loft([[T + RIB, ZS], [T + RIB, CASE_H - SLOPE], [T + RIB - SLOPE, CASE_H]]);
-              rib_tabs(T + RIB - SLOPE - 2.5, 1.2, CASE_H, INNER);
+              // the ribs end like the base's: in one 45 degree cut, as deep as the one at the foot, that meets the flat face
+              intersection() {
+                rib_tabs(T + RIB - SLOPE - 2.5, 1.2, CASE_H + 2, INNER);
+                rr_loft([[T + RIB, ZS], [T + RIB, CASE_H - 2.4 - RIB], [T - 2.4, CASE_H]]);
+              }
             }
             intersection() {
               rr_loft([[RIB, ZS - 1], [RIB, INNER], [T + RIB - SLOPE - (S2 - 1) * T, CASE_H - T]]);
