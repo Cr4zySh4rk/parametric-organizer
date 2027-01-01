@@ -32,6 +32,10 @@ The tray is at least 21 mm high, or 3 Gridfinity units, so that the case and its
 
 Type them in the same order as the bins: `M3,M4 | Nuts,Washers`. With a letter map, use `A = M3 x10, B = Nuts`. A `;` starts a new line. Labels can be engraved, embossed or flush, in one or two colors.
 
+### Fit in the case
+
+The tray is held by a light friction fit. If your printer makes it too tight or too loose, change `case snugness`: 0.1 is tight, 0.25 is a light grip and 0.35 or more slides freely.
+
 ### Print settings
 
 - No supports
@@ -47,7 +51,7 @@ Type them in the same order as the bins: `M3,M4 | Nuts,Washers`. With a letter m
 
 ### What has been tested
 
-I have printed and refined the tray, the lid hinge and the snap. The case's hinges and latch come from a bigger case that I printed for my RC car. The resized case in this generator has not been printed yet, so print a small one first and tell me how it fits.
+I have printed and refined the tray, the lid hinge and the snap. The case's hinges and latch come from a bigger case that I printed for my RC car. The newest version of the resized case, with a hook that locks under the lid and a lighter tray fit, has not been printed yet, so print a small one first and tell me how it fits.
 
 Gridfinity is by Zack Freedman.
 

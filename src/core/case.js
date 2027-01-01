@@ -9,9 +9,14 @@ const HOLE = 2.12, UP_HOLE = 2.15;                          // filament holes: l
 const HINGE_HALF = 17.4, HINGE_ROOM = 18, LATCH_HALF = 19.4; // half lengths along the long side
 const LATCH_W = 28, LUG_W = 5, PIVOT_OUT = 0.9, THROW = 4.3, PAST = 1;
 const HOOK_W = 16, GROOVE = 4, CATCH = 6.5, HOOK_T = 3;
+// The hook's tooth drops TOOTH behind a ridge in the lid's pocket, RIDGE wide on top, whose inner face leans LEAN. Turning the
+// hook on its axle would have to lift it over the ridge, which only the lever can do. (The reference's plain 9 degree lip slid off:
+// that is about the way its end moves.) HEEL takes the tooth's inner corner off and UNDER is the room below it, for the
+// hook tips inward as the lever swings out.
+const TOOTH = 1.5, RIDGE = 1.2, LEAN = 0.5, HEEL = 1, UNDER = 0.9;
 const FULL_ZS = 37, MIN_ZS = 15.8;                          // base heights for the reference's latch and for the smallest one
 const LOW_LID = 14, GRIP = 8;
-const LID_GAP = 0.15, CRUSH = 0.12, CRUSH_R = 1, PIN_X = -T - RIB - 2;
+const LID_GAP = 0.15, CRUSH = 0.04, CRUSH_R = 1, PIN_X = -T - RIB - 2;
 const SEG = 64;
 
 // ---- sizes ----
@@ -133,11 +138,13 @@ export function shell(k, d) {
   const lugSide = k.poly([[sideX - 0.8, 2.4], [sideX + 0.6, 0], [rimX - 1.2, 0], [rimX, 1.2], [rimX, pivotZ - 4.8 - PIVOT_OUT],
     [pivotX + 2.4, pivotZ - 2.4], [pivotX + 2.4, pivotZ + 2.4], [rimX - 0.2, pivotZ + 5.7], [rimX - 0.2, zs - 5], [sideX - 0.8, zs - 5]]).intersect(k.rect(40, zs - 0.3, rimX, (zs - 0.3) / 2));
   const lugs = all(latchYs.flatMap((y) => [k.alongY(lugSide, y - LATCH_HALF, y - LATCH_W / 2 - 0.4), k.alongY(lugSide, y + LATCH_W / 2 + 0.4, y + LATCH_HALF)]));
+  // ribs and lugs end in the base's own bevelled foot, carried out at 45 degrees, so that nothing stands out below
+  const foot = k.stack([[rr(T - 2.4), 0], [rr(T + RIB + 5), 2.4 + RIB + 5], [rr(T + RIB + 5), zs]]);
   const lip = k.up(rr(RIB - 0.3).subtract(rr(RIB - 1.7)), 2.4, zs - 0.4);
   // a low base has the lever in front of its rim band, which makes room for it under a 45 degree ceiling
   const bay = k.poly([[sideX, -1], [rimX + 1, -1], [rimX + 1, pivotZ + 5.6], [sideX, pivotZ + 0.9]]);
   const bays = all(latchYs.map((y) => k.alongY(bay, y - LATCH_W / 2 - 0.4, y + LATCH_W / 2 + 0.4)));
-  base = all([base, rim.subtract(bays), ribs, lugs, lip]);
+  base = all([base, rim.subtract(bays), all([ribs, lugs]).intersect(foot), lip]);
   for (const y of hingeYs) {
     base = base.subtract(k.alongY(k.circle(2 * KR + 0.8, PIN_X, zs, SEG).add(k.rect(5, 4, -2.7, zs + 2)), y - 7.4, y + 7.4))
       .subtract(box(-5.2, y - 18, zs, -0.2, y + 18, zs + 4));
@@ -156,11 +163,11 @@ export function shell(k, d) {
     base = base.subtract(k.alongY(tear(k, HOLE, pivotX, pivotZ, 1), ...hole)).subtract(cone);
   });
 
-  // lid: a flat block with a wide bevel, hollow, the ribs carried on as raised blocks
+  // lid: a flat block with a wide bevel, hollow, the ribs carried on as raised blocks that run flush into its top
   const inner = height - SLOPE - (S2 - 1) * T;              // where the inside starts to slope
   const block = k.stack([[rr(T + RIB), zs], [rr(T + RIB), height - SLOPE], [rr(T + RIB - SLOPE), height]]);
   const hollow = k.stack([[rr(RIB), zs - 1], [rr(RIB), inner], [rr(T + RIB - SLOPE - (S2 - 1) * T), height - T]]);
-  const blocks = tabs(T + RIB - SLOPE - 0.8, 1.2, height, inner);
+  const blocks = tabs(T + RIB - SLOPE - 2.5, 1.2, height, inner);
   // flat: the inside ends there in one plain face
   let lid = block.add(blocks).subtract(d.flat ? hollow.trimByPlane([0, 0, -1], -d.flat) : hollow);
   const backX = rimX - GROOVE - 2, catchZ = zs + CATCH;
@@ -172,7 +179,7 @@ export function shell(k, d) {
   }
   // each hook drops into a pocket in the band, backed by a pad inside
   const backing = k.poly([[rimX - 1, catchZ - 3.7], [backX + 1.5, catchZ - 3.7], [backX, catchZ - 2.2], [backX, height - SLOPE + GROOVE + 0.4], [rimX - 1, height - SLOPE]]);
-  const pocket = k.poly([[rimX - GROOVE, catchZ - 0.16 * GROOVE], [rimX, catchZ], [rimX + 2, catchZ + 0.32], [rimX + 2, height - SLOPE + GROOVE + 0.3], [rimX - GROOVE, height - SLOPE + GROOVE + 0.3]]);
+  const pocket = k.poly([[rimX - GROOVE, catchZ - TOOTH - UNDER], [rimX - RIDGE - LEAN - 0.15, catchZ - TOOTH - UNDER], [rimX - RIDGE, catchZ], [rimX + 2, catchZ], [rimX + 2, height - SLOPE + GROOVE + 0.3], [rimX - GROOVE, height - SLOPE + GROOVE + 0.3]]);
   for (const y of latchYs) lid = lid.add(k.alongY(backing, y - HOOK_W / 2 - 3.5, y + HOOK_W / 2 + 3.5));
   for (const y of latchYs) lid = lid.subtract(k.alongY(pocket, y - HOOK_W / 2 - 0.5, y + HOOK_W / 2 + 0.5));
 
@@ -195,10 +202,10 @@ function lever(k, { reach: REACH }) {
 
 /** Drawn closed about its axle on the lever. It bows out round the case's axle, and that bow is the spring. */
 function hook(k, { drop, squeeze }) {
-  const rim = PAST - PIVOT_OUT, up = CATCH + drop + THROW - squeeze, lip = GROOVE - 0.4;
+  const rim = PAST - PIVOT_OUT, up = CATCH + drop + THROW - squeeze, lip = GROOVE - 0.6;
   const bow = PAST + 1.3 + HOOK_T / 2, run = rim + 0.5 + HOOK_T / 2, h = HOOK_T / 2;
   const bar = stroke(k, [[0, 0], [bow, THROW - 1], [bow, THROW + 1.2], [run, THROW + 4.3], [run, up + 0.6]], HOOK_T);
-  const tip = k.poly([[run + h, up - 1], [run + h, up + 1.8], [run + h - 1.2, up + 3], [rim - lip + 1, up + 3], [rim - lip, up + 2], [rim - lip, up - 0.16 * lip], [rim, up], [run - h, up - 0.3], [run, up - 1]]);
+  const tip = k.poly([[run + h, up - 1], [run + h, up + 1.8], [run + h - 1.2, up + 3], [rim - lip + 1, up + 3], [rim - lip, up + 2], [rim - lip, up - TOOTH + HEEL], [rim - RIDGE - LEAN - 0.7, up - TOOTH], [rim - RIDGE - LEAN - 0.2, up - TOOTH], [rim - RIDGE - 0.2, up], [run - h, up], [run, up - 1]]);
   const side = k.circle(4.8, 0, 0, SEG).add(bar).add(tip);
   return k.alongY(side, -HOOK_W / 2, HOOK_W / 2)
     .subtract(k.alongY(k.circle(UP_HOLE, 0, 0, SEG), -HOOK_W / 2 - 1, HOOK_W / 2 + 1))
@@ -222,7 +229,8 @@ function spread(d, length, corner) {
 
 /** Half-round ribs inside the base walls that bear lightly on the content, with a lead-in at the top. */
 function crushRibs(k, d, content, cav) {
-  const [x0, x1, y0, y1] = cav, out = d.c + (d.gf ? GF.gap : 0) + CRUSH;
+  // a light press at the default play; the play setting moves it between firm (0.1) and free (0.35 up)
+  const [x0, x1, y0, y1] = cav, out = d.c + (d.gf ? GF.gap : 0) + CRUSH + (0.25 - d.c) / 2;
   const bottom = d.gf ? GF.plate : 0, top = d.zs - T + 2.5, corner = Math.max(content.corner, d.inR);
   // drawn on a wall at y = 0 that faces +Y; `back` slides the round into the wall
   const half = (back, z) => [k.circle(2 * CRUSH_R, 0, out - CRUSH_R - back, 32).intersect(k.rect(2 * CRUSH_R + 1, out + 0.4, 0, (out - 0.4) / 2)), z];

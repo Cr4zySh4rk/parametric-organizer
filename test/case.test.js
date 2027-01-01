@@ -22,7 +22,14 @@ test('the reference sizes give the reference parts', async (t) => {
   const mine = shell(k, shellDims({ inX: 120.6, inY: 214.6, height: 79.5, lidH: 20, roundR: 10 }));
   // the base without the reference's car, transmitter and camera fittings: the inside above the floor, and the magnet pocket
   const fittings = k.up(k.rrect(120.6, 214.6, 8.4, 60.3, 107.3), 100, 1.4).add(k.Manifold.cylinder(2, 7, 7, 48).translate([12.5, 100.8, 0.4]));
-  for (const [name, file, mask] of [['base', 'base', fittings], ['lid', 'lid'], ['lever', 'lever_a'], ['hook', 'hook_a']]) {
+  // changed on purpose: the ribs' ends at the foot, and the hook's tooth with its ridge in the lid
+  const changed = {
+    base: fittings.add(k.box(-20, -20, -1, 150, 240, 5.4)),
+    lid: k.union([37.3, 177.3].map((y) => k.box(118, y - 9, 63, 128, y + 9, 72))),
+    hook: k.box(-10, -20, 22, 10, 20, 28),
+  };
+  for (const [name, file] of [['base', 'base'], ['lid', 'lid'], ['lever', 'lever_a'], ['hook', 'hook_a']]) {
+    const mask = changed[name];
     let a = mine[name], b = readStl(k, new URL(`../ref/stl/${file}.stl`, import.meta.url));
     if (mask) { a = a.subtract(mask); b = b.subtract(mask); }
     const diff = a.subtract(b).volume() + b.subtract(a).volume(), dv = Math.abs(a.volume() - b.volume());
@@ -38,7 +45,7 @@ const CASES = {
   '170x60x70': organizer(170, 60, 70), '250x180x60': organizer(250, 180, 60), '290x200x40': organizer(290, 200, 40),
   'gridfinity 1x1x3': gridfinity(1, 1, 3), 'gridfinity 3x2x5': gridfinity(3, 2, 5), 'gridfinity 3x2x6': gridfinity(3, 2, 6), 'gridfinity 3x2x7': gridfinity(3, 2, 7),
   '100x70x30': organizer(100, 70, 30), '100x70x44': organizer(100, 70, 44),
-  'smallest': organizer(40, 30, 21, { corner: 10 }), 'sharp corners': organizer(120, 80, 30, { corner: 1 }),
+  'smallest': organizer(40, 30, 21, { corner: 10 }), 'no outer ribs': organizer(40, 30, 21, { corner: 14 }), 'sharp corners': organizer(120, 80, 30, { corner: 1 }),
   'square corners': organizer(120, 80, 30, { corner: 0 }), 'square, small': organizer(60, 40, 23, { corner: 0 }), 'square, big': organizer(290, 200, 40, { corner: 0 }),
   'corner 14': organizer(100, 70, 23, { corner: 14 }), 'corner 20': organizer(160, 110, 40, { corner: 20 }), 'corner 20, small': organizer(60, 40, 23, { corner: 20 }),
   'gridfinity 1x1': gridfinity(1, 1), 'gridfinity 3x2': gridfinity(3, 2), 'gridfinity 4x4': gridfinity(4, 4), 'gridfinity 6x6x14': gridfinity(6, 6, 14),
@@ -100,10 +107,20 @@ for (const [name, raw] of Object.entries(CASES)) {
     }
     assert.ok(free, 'the hook comes free');
 
-    // snug: the ribs bite, by less than 0.15
+    // shut, the hook can't be knocked off: even pulled up 1 mm by force, it runs into the lid's ridge as it turns outward
+    const axle = { origin: [origin[0], origin[1] + 1, origin[2] - 4.3], axis: [-1, 0, 0] };
+    const OUT = swing(hooks[0], axle, 5).boundingBox().min[1] < swing(hooks[0], axle, -5).boundingBox().min[1] ? 1 : -1;
+    const caught = [2, 4, 6, 8, 10].map((deg) => overlap(swing(hooks[0], axle, OUT * deg).translate([0, 0, 1]), lid));
+    assert.ok(Math.max(...caught) > 1, `the hook slips off: ${caught}`);
+
+    // nothing stands out below the base's bevelled foot
+    const low = base.boundingBox(), skirt = base.slice(low.min[2] + 0.2).bounds(), wall = base.slice(low.min[2] + 1).bounds();
+    for (const i of [0, 1]) assert.ok(wall.min[i] - skirt.min[i] < -0.75 && wall.max[i] - skirt.max[i] > 0.75, 'the foot tapers all round');
+
+    // a light friction fit: the ribs bite, by less than 0.06
     const bite = overlap(base, content);
-    assert.ok(bite > 0.05, `crush ribs reach the content: ${bite}`);
-    assert.ok(overlap(base, contentSolid(k, p, c, 0.15)) < 0.001, 'nothing but the ribs touches, and no deeper than 0.15');
+    assert.ok(bite > 0.01, `crush ribs reach the content: ${bite}`);
+    assert.ok(overlap(base, contentSolid(k, p, c, 0.06)) < 0.001, 'nothing but the ribs touches, and no deeper than 0.06');
     assert.equal(overlap(lid, content) < 0.001, true, 'the lid clears the content');
     const above = k.box(-c.l / 4 - 0.5, -2, c.h, -c.l / 4 + 0.5, 2, c.h + 0.3);
     assert.ok(overlap(lid, above) > 0.1, 'the lid ends just above the content');

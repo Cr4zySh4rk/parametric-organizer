@@ -278,7 +278,7 @@ function sync() {
   $('casebox').hidden = !p.case.on;
   $('caselidbox').hidden = !p.case.on || viewMode() !== 'closed';
   put('title', p.case.title);
-  $('playout').textContent = `${p.case.play.toFixed(2)} mm each side`;
+  $('playout').textContent = `${p.case.play.toFixed(2)} mm, ${p.case.play < 0.2 ? 'tight' : p.case.play < 0.33 ? 'light grip' : 'slides freely'}`;
   for (const [name, v] of Object.entries(p.colors)) put(`c-${name}`, v);
   $('printer').value = p.printer;
   $('bedsize').hidden = p.printer !== 'custom';

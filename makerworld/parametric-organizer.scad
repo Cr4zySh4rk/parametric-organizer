@@ -55,7 +55,7 @@ text_depth = 0.6; // [0.4:0.1:0.8]
 case_on = true;
 // Text on the case lid
 case_title = "";
-// Gap around the organizer inside the case in mm, smaller is snugger
+// How the organizer sits in the case: 0.1 tight, 0.25 light grip, 0.35 and up slides freely
 case_snugness = 0.25; // [0.1:0.05:0.6]
 // Most height for the case lid in mm; a low organizer gets a lower one
 case_lid_height = 20; // [18:1:30]
@@ -620,9 +620,11 @@ T = 1.6; RIB = 2.8; SLOPE = 8; KR = 3.2; RIB_W = 9;
 AXLE = 2.12; UP_HOLE = 2.15; HINGE_HALF = 17.4; HINGE_ROOM = 18; LATCH_HALF = 19.4;
 LATCH_W = 28; PIVOT_OUT = 0.9; THROW = 4.3; PAST = 1;
 HOOK_W = 16; GROOVE = 4; CATCH = 6.5; HOOK_T = 3;
+// The hook's tooth drops TOOTH behind a ridge in the lid's pocket, so that only the lever can lift it off
+TOOTH = 1.5; RIDGE = 1.2; LEAN = 0.5; HEEL = 1; UNDER = 0.9;
 FULL_ZS = 37; MIN_ZS = 15.8;  // base heights for the full-size latch and for the smallest one
 LOW_LID = 14; MIN_GRIP = 8;
-LID_GAP = 0.15; CRUSH = 0.12; CRUSH_R = 1; PIN_X = -T - RIB - 2;
+LID_GAP = 0.15; CRUSH = 0.04; CRUSH_R = 1; PIN_X = -T - RIB - 2;
 
 PLAY = clamp(case_snugness, 0.1, 0.6);
 LIDH_MAX = clamp(case_lid_height, 18, 30);
@@ -720,10 +722,16 @@ module base_shell() {
                 for (y = LATCH_YS) along_y(y - LATCH_W / 2 - 0.4, y + LATCH_W / 2 + 0.4)
                   polygon([[side_x, -1], [RIM_X + 1, -1], [RIM_X + 1, PIVOT_Z + 5.6], [side_x, PIVOT_Z + 0.9]]);
               }
-              rib_tabs(T / 2, 1.2, 0, ZS - 1);
-              for (y = LATCH_YS) {
-                along_y(y - LATCH_HALF, y - LATCH_W / 2 - 0.4) lug_side(lug);
-                along_y(y + LATCH_W / 2 + 0.4, y + LATCH_HALF) lug_side(lug);
+              // ribs and lugs end in the bevelled foot, carried out at 45 degrees, so that nothing stands out below
+              intersection() {
+                union() {
+                  rib_tabs(T / 2, 1.2, 0, ZS - 1);
+                  for (y = LATCH_YS) {
+                    along_y(y - LATCH_HALF, y - LATCH_W / 2 - 0.4) lug_side(lug);
+                    along_y(y + LATCH_W / 2 + 0.4, y + LATCH_HALF) lug_side(lug);
+                  }
+                }
+                rr_loft([[T - 2.4, 0], [T + RIB + 5, 2.4 + RIB + 5], [T + RIB + 5, ZS]]);
               }
               up(2.4, ZS - 0.4) difference() { rr(RIB - 0.3); rr(RIB - 1.7); }
             }
@@ -758,7 +766,7 @@ INNER = CASE_H - SLOPE - (S2 - 1) * T;
 module lid_shell() {
   back_x = RIM_X - GROOVE - 2; cz = ZS + CATCH;
   backing = [[RIM_X - 1, cz - 3.7], [back_x + 1.5, cz - 3.7], [back_x, cz - 2.2], [back_x, CASE_H - SLOPE + GROOVE + 0.4], [RIM_X - 1, CASE_H - SLOPE]];
-  pocket = [[RIM_X - GROOVE, cz - 0.16 * GROOVE], [RIM_X, cz], [RIM_X + 2, cz + 0.32], [RIM_X + 2, CASE_H - SLOPE + GROOVE + 0.3], [RIM_X - GROOVE, CASE_H - SLOPE + GROOVE + 0.3]];
+  pocket = [[RIM_X - GROOVE, cz - TOOTH - UNDER], [RIM_X - RIDGE - LEAN - 0.15, cz - TOOTH - UNDER], [RIM_X - RIDGE, cz], [RIM_X + 2, cz], [RIM_X + 2, CASE_H - SLOPE + GROOVE + 0.3], [RIM_X - GROOVE, CASE_H - SLOPE + GROOVE + 0.3]];
   difference() {
     union() {
       difference() {
@@ -766,7 +774,7 @@ module lid_shell() {
           difference() {
             union() {
               rr_loft([[T + RIB, ZS], [T + RIB, CASE_H - SLOPE], [T + RIB - SLOPE, CASE_H]]);
-              rib_tabs(T + RIB - SLOPE - 0.8, 1.2, CASE_H, INNER);
+              rib_tabs(T + RIB - SLOPE - 2.5, 1.2, CASE_H, INNER);
             }
             intersection() {
               rr_loft([[RIB, ZS - 1], [RIB, INNER], [T + RIB - SLOPE - (S2 - 1) * T, CASE_H - T]]);
@@ -814,11 +822,11 @@ function stroke_side(pts, h) = [for (i = [0:len(pts) - 1])
 function reversed(v) = [for (i = [len(v) - 1:-1:0]) v[i]];
 
 // Hook: drawn closed about its axle on the lever. It bows out round the case's axle, and that bow is the spring.
-HK_RIM = PAST - PIVOT_OUT; HK_UP = CATCH + DROP + THROW - SQUEEZE; HK_LIP = GROOVE - 0.4;
+HK_RIM = PAST - PIVOT_OUT; HK_UP = CATCH + DROP + THROW - SQUEEZE; HK_LIP = GROOVE - 0.6;
 HK_BOW = PAST + 1.3 + HOOK_T / 2; HK_RUN = HK_RIM + 0.5 + HOOK_T / 2;
 HK_BAR = [[0, 0], [HK_BOW, THROW - 1], [HK_BOW, THROW + 1.2], [HK_RUN, THROW + 4.3], [HK_RUN, HK_UP + 0.6]];
 HK_TIP = let(h = HOOK_T / 2, run = HK_RUN, u = HK_UP, rim = HK_RIM, lip = HK_LIP)
-  [[run + h, u - 1], [run + h, u + 1.8], [run + h - 1.2, u + 3], [rim - lip + 1, u + 3], [rim - lip, u + 2], [rim - lip, u - 0.16 * lip], [rim, u], [run - h, u - 0.3], [run, u - 1]];
+  [[run + h, u - 1], [run + h, u + 1.8], [run + h - 1.2, u + 3], [rim - lip + 1, u + 3], [rim - lip, u + 2], [rim - lip, u - TOOTH + HEEL], [rim - RIDGE - LEAN - 0.7, u - TOOTH], [rim - RIDGE - LEAN - 0.2, u - TOOTH], [rim - RIDGE - 0.2, u], [run - h, u], [run, u - 1]];
 HK_OUTLINE = concat(stroke_side(HK_BAR, HOOK_T / 2), reversed(stroke_side(HK_BAR, -HOOK_T / 2)));
 module hook() difference() {
   along_y(-HOOK_W / 2, HOOK_W / 2) { circle(d = 4.8, $fn = 64); polygon(HK_OUTLINE); polygon(HK_TIP); }
@@ -841,7 +849,7 @@ function spread(length, corner) =
   gf ? let(n = round(length / PITCH), ids = n > 2 ? [0, floor((n - 1) / 2), n - 1] : n == 2 ? [0, 1] : [0]) [for (i = ids) -length / 2 + (i + 0.5) * PITCH] :
   let(free = length - 2 * corner - 3, a = min(free / 2, length * 0.3)) free < 8 ? [0] : free < 90 ? [-a, a] : [-a, 0, a];
 
-CRUSH_OUT = PLAY + (gf ? GFGAP : 0) + CRUSH;
+CRUSH_OUT = PLAY + (gf ? GFGAP : 0) + CRUSH + (0.25 - PLAY) / 2;  // a light press at 0.25, firm at 0.1, free from 0.35 up
 // The rib's outline with the round slid `back` into the wall: the arc from 0.4 behind the wall's face, up and over
 function crush_half(back) = let(cy = CRUSH_OUT - CRUSH_R - back, a0 = asin((-0.4 - cy) / CRUSH_R))
   [for (i = [0:16]) let(a = a0 + (180 - 2 * a0) * i / 16) [CRUSH_R * cos(a), cy + CRUSH_R * sin(a)]];
