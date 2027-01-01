@@ -36,6 +36,8 @@ Type them in the same order as the bins: `M3,M4 | Nuts,Washers`. With a letter m
 
 The tray is held by a light friction fit. If your printer makes it too tight or too loose, change `case snugness`: 0.1 is tight, 0.25 is a light grip and 0.35 or more slides freely.
 
+If the latch is too stiff or too soft, change `latch snap` and print only the hooks again.
+
 ### Print settings
 
 - No supports
@@ -51,7 +53,7 @@ The tray is held by a light friction fit. If your printer makes it too tight or 
 
 ### What has been tested
 
-I have printed and refined the tray, the lid hinge and the snap. The case's hinges and latch come from a bigger case that I printed for my RC car. The newest version of the resized case, with a hook that locks under the lid and a lighter tray fit, has not been printed yet, so print a small one first and tell me how it fits.
+I have printed and refined the tray, the lid hinge and the snap. The case's hinges and latch come from a bigger case that I printed for my RC car. The newest version of the resized case, with a latch that snaps shut and locks under the lid and a lighter tray fit, has not been printed yet, so print a small one first and tell me how it fits.
 
 Gridfinity is by Zack Freedman.
 

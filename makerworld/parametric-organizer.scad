@@ -57,6 +57,8 @@ case_on = true;
 case_title = "";
 // How the organizer sits in the case: 0.1 tight, 0.25 light grip, 0.35 and up slides freely
 case_snugness = 0.25; // [0.1:0.05:0.6]
+// How hard the latch snaps shut; to change it later, print only the hooks again
+latch_snap = "normal"; // [light:Light, normal:Normal, firm:Firm]
 // Most height for the case lid in mm; a low organizer gets a lower one
 case_lid_height = 20; // [18:1:30]
 
@@ -618,11 +620,11 @@ module gf_bin(i) {
 
 T = 1.6; RIB = 2.8; SLOPE = 8; KR = 3.2; RIB_W = 9;
 AXLE = 2.12; UP_HOLE = 2.15; HINGE_HALF = 17.4; HINGE_ROOM = 18; LATCH_HALF = 19.4;
-LATCH_W = 28; PIVOT_OUT = 0.9; THROW = 4.3; PAST = 1;
-HOOK_W = 16; GROOVE = 4; CATCH = 6.5; HOOK_T = 3;
+LATCH_W = 28; THROW = 5; PAST = 1.6; PIVOT_OUT = PAST - 0.1;  // the hook's axle hangs PAST inside the lever's pivot: that is the snap
+HOOK_W = 16; GROOVE = 4.6; CATCH = 6.5; HOOK_T = 3;
 // The hook's tooth drops TOOTH behind a ridge in the lid's pocket, so that only the lever can lift it off
-TOOTH = 1.5; RIDGE = 1.2; LEAN = 0.5; HEEL = 1; UNDER = 0.9;
-FULL_ZS = 37; MIN_ZS = 15.8;  // base heights for the full-size latch and for the smallest one
+TOOTH = 1.4; RIDGE = 1.1; LEAN = 0.5; HEEL = 1; UNDER = 1.3;
+FULL_ZS = 37; MIN_ZS = 16.5;  // base heights for the full-size latch and for the smallest one
 LOW_LID = 14; MIN_GRIP = 8;
 LID_GAP = 0.15; CRUSH = 0.04; CRUSH_R = 1; PIN_X = -T - RIB - 2;
 
@@ -644,9 +646,10 @@ ZS = T + C_H - GRIP;
 LIDH = min(LIDH_MAX, max(LOW_LID, GRIP + OVER));
 DROP = ZS >= FULL_ZS ? 13.5 : 5 + 8.5 * max(0, (ZS - 20.5) / (FULL_ZS - 20.5));  // rim to the lever's pivot
 LREACH = min(23, ZS - 0.5 - DROP);                // pivot to the lever's end, 0.5 above the table
-SQUEEZE = 0.4 * min(1, max(0.65, LREACH / 16));   // a short lever has less leverage
+SQUEEZE = 0.3 * min(1, max(0.65, LREACH / 16))    // a short lever has less leverage
+  + (latch_snap == "light" ? -0.12 : latch_snap == "firm" ? 0.12 : 0);
 FAR = C_W + PLAY + EXTRA - PIN_X;
-THICKEN = max(0, 1.6 - PLAY - EXTRA + sqrt(FAR * FAR + GRIP * GRIP - 4.3 * 4.3) - FAR + 0.2);
+THICKEN = max(0, GROOVE - 2.4 - PLAY - EXTRA + sqrt(FAR * FAR + GRIP * GRIP - 4.3 * 4.3) - FAR + 0.2);
 IN_X = C_W + 2 * (PLAY + EXTRA) + THICKEN;
 IN_Y = LONG + 2 * EXTRA;
 CASE_H = ZS + LIDH;
@@ -765,7 +768,7 @@ module base_shell() {
 INNER = CASE_H - SLOPE - (S2 - 1) * T;
 module lid_shell() {
   back_x = RIM_X - GROOVE - 2; cz = ZS + CATCH;
-  backing = [[RIM_X - 1, cz - 3.7], [back_x + 1.5, cz - 3.7], [back_x, cz - 2.2], [back_x, CASE_H - SLOPE + GROOVE + 0.4], [RIM_X - 1, CASE_H - SLOPE]];
+  backing = [[RIM_X - 1, cz - 4.1], [back_x + 1.5, cz - 4.1], [back_x, cz - 2.6], [back_x, CASE_H - SLOPE + GROOVE + 0.4], [RIM_X - 1, CASE_H - SLOPE]];
   pocket = [[RIM_X - GROOVE, cz - TOOTH - UNDER], [RIM_X - RIDGE - LEAN - 0.15, cz - TOOTH - UNDER], [RIM_X - RIDGE, cz], [RIM_X + 2, cz], [RIM_X + 2, CASE_H - SLOPE + GROOVE + 0.3], [RIM_X - GROOVE, CASE_H - SLOPE + GROOVE + 0.3]];
   difference() {
     union() {
@@ -826,7 +829,7 @@ function stroke_side(pts, h) = [for (i = [0:len(pts) - 1])
 function reversed(v) = [for (i = [len(v) - 1:-1:0]) v[i]];
 
 // Hook: drawn closed about its axle on the lever. It bows out round the case's axle, and that bow is the spring.
-HK_RIM = PAST - PIVOT_OUT; HK_UP = CATCH + DROP + THROW - SQUEEZE; HK_LIP = GROOVE - 0.6;
+HK_RIM = PAST - PIVOT_OUT; HK_UP = CATCH + DROP + THROW - SQUEEZE; HK_LIP = 3.4;
 HK_BOW = PAST + 1.3 + HOOK_T / 2; HK_RUN = HK_RIM + 0.5 + HOOK_T / 2;
 HK_BAR = [[0, 0], [HK_BOW, THROW - 1], [HK_BOW, THROW + 1.2], [HK_RUN, THROW + 4.3], [HK_RUN, HK_UP + 0.6]];
 HK_TIP = let(h = HOOK_T / 2, run = HK_RUN, u = HK_UP, rim = HK_RIM, lip = HK_LIP)
@@ -835,8 +838,6 @@ HK_OUTLINE = concat(stroke_side(HK_BAR, HOOK_T / 2), reversed(stroke_side(HK_BAR
 module hook() difference() {
   along_y(-HOOK_W / 2, HOOK_W / 2) { circle(d = 4.8, $fn = 64); polygon(HK_OUTLINE); polygon(HK_TIP); }
   along_y(-HOOK_W / 2 - 1, HOOK_W / 2 + 1) circle(d = UP_HOLE, $fn = 64);
-  // the dot that marks the size
-  translate([HK_RUN + HOOK_T / 2 - 0.6, 0, HK_UP - 4]) rotate([0, 90, 0]) cylinder(h = 1.6, r = 0.8, $fn = 32);
 }
 
 // Reference frame -> organizer frame: (x, y, z) -> (y - YC, XC - x, z - DOWN)

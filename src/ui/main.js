@@ -206,6 +206,7 @@ check('bold', (p, v) => { p.text.bold = v; });
 check('case', (p, v) => { p.case.on = v; });
 for (const r of radios('style')) r.addEventListener('change', () => store.edit((p) => { p.text.style = r.value; }));
 $('sizemode').onchange = () => store.edit((p) => { p.text.size = $('sizemode').value === 'mm' ? 5 : null; });
+$('snap').onchange = () => store.edit((p) => { p.case.snap = $('snap').value; });
 $('font').onchange = () => store.edit((p) => { p.text.font = $('font').value; });
 $('printer').onchange = () => store.edit((p) => { p.printer = $('printer').value; });
 $('title').oninput = () => store.edit((p) => { p.case.title = $('title').value; }, 'title');
@@ -274,6 +275,7 @@ function sync() {
   $('tsize').disabled = p.text.size == null;
   put('tsize', p.text.size ?? '');
   $('font').value = p.text.font;
+  $('snap').value = p.case.snap;
   $('case').checked = p.case.on;
   $('casebox').hidden = !p.case.on;
   $('caselidbox').hidden = !p.case.on || viewMode() !== 'closed';

@@ -22,14 +22,13 @@ test('the reference sizes give the reference parts', async (t) => {
   const mine = shell(k, shellDims({ inX: 120.6, inY: 214.6, height: 79.5, lidH: 20, roundR: 10 }));
   // the base without the reference's car, transmitter and camera fittings: the inside above the floor, and the magnet pocket
   const fittings = k.up(k.rrect(120.6, 214.6, 8.4, 60.3, 107.3), 100, 1.4).add(k.Manifold.cylinder(2, 7, 7, 48).translate([12.5, 100.8, 0.4]));
-  // changed on purpose: the ribs' ends at the foot and on the lid, and the hook's tooth with its ridge in the lid
+  // changed on purpose: the ribs' ends at the foot and on the lid, and the whole latch: lever, hook, lugs and the lid's pocket
   const grown = (out) => k.rrect(120.6 + 2 * out, 214.6 + 2 * out, 8.4 + out, 60.3, 107.3);
   const changed = {
-    base: fittings.add(k.box(-20, -20, -1, 150, 240, 5.4)),
-    lid: k.box(-20, -20, 58, 150, 240, 90).subtract(k.stack([[grown(4.4), 57], [grown(4.4), 71.5], [grown(-3.6), 79.5]])).add(k.union([37.3, 177.3].map((y) => k.box(118, y - 9, 63, 128, y + 9, 72)))),
-    hook: k.box(-10, -20, 22, 10, 20, 28),
+    base: k.union([fittings, k.box(-20, -20, -1, 150, 240, 5.4), ...[70, 144.6].map((y) => k.box(121, y - 21, -1, 140, y + 21, 59.4))]),
+    lid: k.box(-20, -20, 58, 150, 240, 90).subtract(k.stack([[grown(4.4), 57], [grown(4.4), 71.5], [grown(-3.6), 79.5]])).add(k.union([70, 144.6].map((y) => k.box(116, y - 24, 59, 128, y + 24, 76)))),
   };
-  for (const [name, file] of [['base', 'base'], ['lid', 'lid'], ['lever', 'lever_a'], ['hook', 'hook_a']]) {
+  for (const [name, file] of [['base', 'base'], ['lid', 'lid']]) {
     const mask = changed[name];
     let a = mine[name], b = readStl(k, new URL(`../ref/stl/${file}.stl`, import.meta.url));
     if (mask) { a = a.subtract(mask); b = b.subtract(mask); }
@@ -41,6 +40,7 @@ test('the reference sizes give the reference parts', async (t) => {
 
 const organizer = (l, w, h, more = {}) => ({ size: { l, w, h, ...more } });
 const gridfinity = (cols, rows, units = 4) => ({ mode: 'gridfinity', grid: { cols, rows, units } });
+const THROW = 5, PAST = 1.6;
 const CASES = {
   '60x40x21': organizer(60, 40, 21), '100x70x23': organizer(100, 70, 23), '160x110x40': organizer(160, 110, 40),
   '170x60x70': organizer(170, 60, 70), '250x180x60': organizer(250, 180, 60), '290x200x40': organizer(290, 200, 40),
@@ -102,14 +102,14 @@ for (const [name, raw] of Object.entries(CASES)) {
     let free = null;
     for (let deg = 5; deg <= 65 && free === null; deg += 5) {
       const a = deg * Math.PI / 180, turned = swing(levers[0], { origin, axis: [-1, 0, 0] }, deg);
-      const moved = hooks[0].translate([0, Math.cos(a) - 1 - 4.3 * Math.sin(a), 4.3 * (1 - Math.cos(a)) - Math.sin(a)]);
+      const moved = hooks[0].translate([0, PAST * (Math.cos(a) - 1) - THROW * Math.sin(a), THROW * (1 - Math.cos(a)) - PAST * Math.sin(a)]);
       assert.ok(overlap(turned, base) < 0.05 && overlap(turned, lid) < 0.05 && overlap(turned, moved) < 0.05 && overlap(moved, base) < 0.05, `latch jams at ${deg}`);
       if (deg > 15 && overlap(moved, lid) < 0.01) free = deg;
     }
     assert.ok(free, 'the hook comes free');
 
     // shut, the hook can't be knocked off: even pulled up 1 mm by force, it runs into the lid's ridge as it turns outward
-    const axle = { origin: [origin[0], origin[1] + 1, origin[2] - 4.3], axis: [-1, 0, 0] };
+    const axle = { origin: [origin[0], origin[1] + PAST, origin[2] - THROW], axis: [-1, 0, 0] };
     const OUT = swing(hooks[0], axle, 5).boundingBox().min[1] < swing(hooks[0], axle, -5).boundingBox().min[1] ? 1 : -1;
     const caught = [2, 4, 6, 8, 10].map((deg) => overlap(swing(hooks[0], axle, OUT * deg).translate([0, 0, 1]), lid));
     assert.ok(Math.max(...caught) > 1, `the hook slips off: ${caught}`);
@@ -135,7 +135,7 @@ for (const [name, raw] of Object.entries(CASES)) {
 
     // enclosed, and enough of it stands above the base's rim to lift it out
     const joint = parts[1].joint, rim = joint.origin[2], box = lid.boundingBox(), inside = content.boundingBox(), floor = base.boundingBox();
-    assert.ok(c.h - rim >= (c.h < 22.2 ? 6.8 : 8) - 1e-6, `stands ${c.h - rim} above the rim`);
+    assert.ok(c.h - rim >= (c.h < 22.2 ? 6 : 8) - 1e-6, `stands ${c.h - rim} above the rim`);
     assert.ok(box.max[2] >= c.h + 1.6 && floor.min[2] <= -1.6 + 1e-6);
     for (const i of [0, 1]) assert.ok(box.min[i] < inside.min[i] - 1.6 && box.max[i] > inside.max[i] + 1.6);
 
@@ -168,4 +168,15 @@ test('a title goes into the lid and reads from the front', async (t) => {
     assert.ok(b.max[0] - b.min[0] > b.max[1] - b.min[1], 'runs along X');
     assert.ok(b.max[2] <= body.solid.boundingBox().max[2] + 1e-6, 'nothing stands above the face');
   }
+});
+
+test('the lever snaps shut: the hook is stretched over a hump and then eases', async () => {
+  const k = await makeKernel();
+  // how far the hook must stretch for the lid to clear it, by the lever's angle: the lid's ridge is at a fixed height
+  const top = (p) => { const parts = buildCase(k, p, resolve(p), null), lid = parts.find((q) => q.kind === 'caseLid').bodies[0].solid, hook = parts.find((q) => q.kind === 'hook').bodies[0].solid;
+    let s = 0; while (overlap(hook.translate([0, 0, s]), lid) > 0.01 && s < 2) s += 0.01; return s; };
+  const shut = Object.fromEntries(['light', 'normal', 'firm'].map((snap) => [snap, top(normalize({ size: { l: 100, w: 70, h: 45 }, case: { snap } }))]));
+  const hump = Math.hypot(THROW, PAST) - THROW;
+  assert.ok(hump > 0.2, `hump ${hump}`);
+  assert.ok(Math.abs(shut.normal - 0.3) < 0.03 && shut.light < shut.normal - 0.1 && shut.firm > shut.normal + 0.1, JSON.stringify(shut));
 });

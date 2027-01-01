@@ -54,7 +54,7 @@ export const DEFAULTS = {
   grid: { cols: 3, rows: 2, units: 4, bins: null }, // gridfinity mode, in 42 mm squares and 7 mm height units; bins null = all 1 x 1
   lids: true,                              // snap-on hinged lid for each bin that is big enough
   text: { style: 'embedded', color: true, size: null, font: 'DejaVu Sans', bold: true, depth: 0.6 }, // size null = largest that fits
-  case: { on: true, title: '', play: 0.25, lidH: 20 },
+  case: { on: true, title: '', play: 0.25, snap: 'normal', lidH: 20 },
   colors: { body: '#dcd8cf', lid: '#2f6db5', text: '#ffffff', case: '#2f62c9', latch: '#d8322a' },
   printer: 'A1M', // plates are 180 x 180 and grow by themselves when a part is bigger: see plateFor()
   bed: { w: 220, d: 220 }, // the bed of the 'custom' printer
@@ -72,7 +72,7 @@ export function normalize(raw) {
     grid: { cols: Math.round(num(g.cols, L.cols, D.grid.cols)), rows: Math.round(num(g.rows, L.rows, D.grid.rows)), units: Math.round(num(g.units, L.units, D.grid.units)), bins: g.bins },
     lids: r.lids !== false,
     text: { style: TEXT_STYLES[t.style] ? t.style : D.text.style, color: t.color !== false, size: t.size == null || t.size === '' ? null : num(t.size, L.textSize, null), font: FONTS.includes(t.font) ? t.font : D.text.font, bold: t.bold !== false, depth: num(t.depth, L.depth, D.text.depth) },
-    case: { on: c.on !== false, title: String(c.title ?? '').slice(0, 60), play: num(c.play, L.play, D.case.play), lidH: num(c.lidH, L.lidH, D.case.lidH) },
+    case: { on: c.on !== false, title: String(c.title ?? '').slice(0, 60), play: num(c.play, L.play, D.case.play), snap: ['light', 'normal', 'firm'].includes(c.snap) ? c.snap : D.case.snap, lidH: num(c.lidH, L.lidH, D.case.lidH) },
     colors: Object.fromEntries(Object.entries(D.colors).map(([n, d]) => [n, color(k[n], d)])),
     printer: Object.hasOwn(PRINTERS, r.printer) ? r.printer : D.printer,
     bed: { w: num(r.bed?.w, L.bed, D.bed.w), d: num(r.bed?.d, L.bed, D.bed.d) },

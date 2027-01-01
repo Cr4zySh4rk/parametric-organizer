@@ -224,6 +224,7 @@ with sync_playwright() as pw:
     check(not g.is_visible('#casebox'), 'case settings hide with the case off')
     changes(g, 'case on', lambda: g.click('#case'))
     changes(g, 'case title', lambda: g.fill('#title', 'SCREWS'))
+    changes(g, 'latch snap', lambda: g.select_option('#snap', 'firm'))
     changes(g, 'play', lambda: (g.focus('#play'), g.keyboard.press('ArrowRight'), g.keyboard.press('ArrowRight')))
     low = g.input_value('#h')
     changes(g, 'a tall organizer', lambda: number(g, '#h', 60))  # a low one's lid is already as low as it can be
